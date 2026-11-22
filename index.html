@@ -3971,6 +3971,11 @@ function navSearch(val){
 async function openWork(malId, type='manga', navOrigin=null){
   S.prevPage = document.querySelector('.pg.on')?.id.replace('pg-','')||'home';
   _currentNavOrigin = navOrigin;
+  // Une nouvelle fiche repart toujours sur l'onglet « Progression », en haut de page
+  // (sinon, depuis « Relations » ou « Similaires », on restait dans l'onglet d'où on venait).
+  const _firstTab=document.querySelector('#work-tabs .tab');
+  if(_firstTab) switchTab(_firstTab,'tp-progress');
+  window.scrollTo(0,0);
   nav('work', false);
   // Pousser dans l'historique avec les infos de l'œuvre
   history.pushState({page:'work', malId, type, navOrigin}, '', `#work-${type}-${malId}`);
@@ -4248,8 +4253,29 @@ function renderProgressSection(w, t){
         <option value="">— Définir un statut —</option>
         ${statOpts}
       </select>
+      ${(type==='manga'&&(t.status||'')==='Terminé')?`<div class="prog-row" style="margin-top:10px">
+        <span style="font-size:12px;color:var(--t2)">Lu</span>
+        <input type="number" class="prog-num-input" value="${mangaReads(t)}" min="1" max="999"
+          oninput="updateTrackReads(${w.mal_id},this.value)">
+        <span style="color:var(--t3);font-size:12px">fois (relectures comprises)</span>
+      </div>`:''}
     </div>
   `;
+}
+
+// ─── NOMBRE DE LECTURES (mangas terminés uniquement) ───
+// Nombre de fois qu'un manga TERMINÉ a été lu (1 par défaut). Il multiplie les chapitres et les tomes comptés dans les stats.
+function mangaReads(t){ return (t&&t.type==='manga'&&t.status==='Terminé') ? Math.max(1,parseInt(t.reads,10)||1) : 1; }
+// Tomes lus : un manga terminé compte tous ses tomes (total connu, sinon le volume noté) × le nombre de lectures
+function mangaVolumesRead(t){
+  if(!t||t.type!=='manga') return 0;
+  if(t.status==='Terminé') return Math.max(t._totalVolumes||0,t.volume||0)*mangaReads(t);
+  return t.volume||0;
+}
+function updateTrackReads(malId,val){
+  if(!S.tracking[malId]) return;
+  S.tracking[malId].reads=Math.min(999,Math.max(1,parseInt(val,10)||1));
+  save();
 }
 
 function renderReviews(w, t){
@@ -4711,7 +4737,10 @@ function updateStatus(malId, type, status, title, cover){
   if(typeof fbSave==='function') fbSave(true);
   toast(`Statut: ${status}`,'ok');
   if(status==='Terminé') launchConfetti();
-  if(S.currentWork&&S.currentWork.mal_id==malId) renderWorkSidebar(S.currentWork, S.tracking[malId]);
+  if(S.currentWork&&S.currentWork.mal_id==malId){
+    renderWorkSidebar(S.currentWork, S.tracking[malId]);
+    renderProgressSection(S.currentWork, S.tracking[malId]);   // affiche / masque « Lu X fois »
+  }
 }
 
 function updateColl(malId, delta){
@@ -5480,7 +5509,7 @@ async function renderCalendar(){
 
   statusEl.textContent=items.length?'':'Aucune sortie trouvée pour cette période.';
   if(_calType==='manga' && _calMangaSource==='mc' && items.length){
-    statusEl.textContent='Source : MangaCollec · '+items.length+' sortie'+(items.length>1?'s':'')+(_mcStale?' · données en cache (MangaCollec injoignable)':'');
+    statusEl.textContent='Source : MangaCollec · '+items.length+' sortie'+(items.length>1?'s':'')+(_mcStale?' · données en cache (MangaCollec injoignable'+(_mcLastErr?' : '+_mcLastErr:'')+')':'');
   }
 
   if(_calType==='manga'){
@@ -6067,6 +6096,7 @@ const MC_TTL_PAST=7*24*3600*1000;         // 7 jours pour les mois passés
 const MC_TTL_PUB=7*24*3600*1000;          // éditeurs : 7 jours
 const MC_CACHE_KEY='ot_mc_cal_v1', MC_PUB_KEY='ot_mc_pub_v1', MC_MAX_MONTHS=5;
 let _mcStale=false;
+let _mcLastErr='';   // dernière cause d'échec MangaCollec (affichée dans le planning)
 
 async function mcFetch(path,params){
   if(!MC_PROXY) throw new Error('relais MangaCollec non configuré (MAL_PROXY)');
@@ -6075,7 +6105,10 @@ async function mcFetch(path,params){
   const t=setTimeout(()=>ctrl.abort(),20000);
   try{
     const r=await fetch(MC_PROXY+'?path='+encodeURIComponent(path)+qs,{signal:ctrl.signal});
-    if(!r.ok) throw new Error('relais MangaCollec HTTP '+r.status);
+    if(!r.ok){
+      let d=''; try{ const j=await r.json(); d=(j.detail||j.error||'').toString().slice(0,200); }catch(e){}
+      throw new Error('relais MangaCollec HTTP '+r.status+(d?' — '+d:''));
+    }
     return await r.json();
   } finally { clearTimeout(t); }
 }
@@ -6150,8 +6183,10 @@ async function calFetchMangaCollecMonth(year,month){
   const key=year+'-'+String(month).padStart(2,'0');
   try{
     const {rows}=await mcRefreshMonth(key,false);
+    _mcLastErr='';
     return mcHydrate(rows);
   }catch(e){
+    _mcLastErr=String((e&&e.message)||e).slice(0,220);
     const old=mcLoad(MC_CACHE_KEY,{})[key];
     if(old && old.rows){ _mcStale=true; return mcHydrate(old.rows); }   // relais injoignable → données en cache
     throw e;
@@ -6254,12 +6289,13 @@ function renderStats(){
   const animes=all.filter(t=>t.type==='anime');
   const rated=all.filter(t=>t.rating>0);
   const avgR=rated.length?(rated.reduce((s,t)=>s+t.rating,0)/rated.length).toFixed(1):'—';
-  const totalCh=mangas.reduce((s,t)=>s+(t.chapter||0),0);
+  const totalCh=mangas.reduce((s,t)=>s+(t.chapter||0)*mangaReads(t),0);
   const totalEp=animes.reduce((s,t)=>s+(t.episode||0),0);
   const totalVols=Object.values(S.collection).reduce((s,c)=>{
     if(!c||typeof c!=='object')return s;
     return s+Object.keys(c.volumes||{}).length;
   },0);
+  const totalVolsRead=mangas.reduce((s,t)=>s+mangaVolumesRead(t),0);
   const readTimeH=Math.round(totalCh*0.08+totalEp*0.37);
 
   // Œuvres Terminé ou À jour + catégories de suivi entièrement Terminé/À jour (comptées comme 1 chacune)
@@ -6277,6 +6313,7 @@ function renderStats(){
     <div class="stat-card"><div class="stat-n" style="background:linear-gradient(135deg,var(--manga),#f9a8d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${mangas.length}</div><div class="stat-l">Mangas suivis</div></div>
     <div class="stat-card"><div class="stat-n" style="background:linear-gradient(135deg,var(--anime),#7dd3fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${animes.length}</div><div class="stat-l">Animés suivis</div></div>
     <div class="stat-card"><div class="stat-n">${totalCh}</div><div class="stat-l">Chapitres lus</div></div>
+    <div class="stat-card"><div class="stat-n" style="background:linear-gradient(135deg,var(--manga),#fbcfe8);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${totalVolsRead}</div><div class="stat-l">Tomes lus</div></div>
     <div class="stat-card"><div class="stat-n" style="background:linear-gradient(135deg,var(--green),#86efac);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${totalEp}</div><div class="stat-l">Épisodes vus</div></div>
     <div class="stat-card"><div class="stat-n" style="background:linear-gradient(135deg,var(--yellow),#fde68a);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${avgR}</div><div class="stat-l">Note moyenne</div></div>
     <div class="stat-card"><div class="stat-n" style="background:linear-gradient(135deg,var(--orange),#fed7aa);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${totalVols}</div><div class="stat-l">Tomes possédés</div></div>
@@ -10676,7 +10713,7 @@ async function exportProfileImage(){
   const all=Object.values(S.tracking);
   const mangas=all.filter(t=>t.type==='manga');
   const animes=all.filter(t=>t.type==='anime');
-  const totalCh=mangas.reduce((s,t)=>s+(t.chapter||0),0);
+  const totalCh=mangas.reduce((s,t)=>s+(t.chapter||0)*mangaReads(t),0);
   const totalEp=animes.reduce((s,t)=>s+(t.episode||0),0);
   const avgR=all.filter(t=>t.rating>0).length
     ?(all.filter(t=>t.rating>0).reduce((s,t)=>s+t.rating,0)/all.filter(t=>t.rating>0).length).toFixed(1):'—';
