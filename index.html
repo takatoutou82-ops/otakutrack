@@ -4338,12 +4338,17 @@ async function loadSimilar(w){
 // Chrome/Edge sur ordinateur : on choisit un dossier une fois ; à chaque ouverture du site un NOUVEAU fichier
 // « otakutrack-sauvegarde-AAAA-MM-JJ_HH-MM.json » est créé dans ce dossier. On en garde 5 : quand un sixième
 // arrive, le plus ancien est supprimé. Garde-fous : rien n'est sauvegardé si les données semblent vides ou
-// anormalement réduites (pour ne jamais faire tourner les bonnes sauvegardes avec une mauvaise).
+// anormalement réduites. Si aucun dossier n'est choisi (ou si l'accès doit être reconfirmé), une bannière le rappelle.
 const AUTOBK_PREFIX='otakutrack-sauvegarde', AUTOBK_KEEP=5, AUTOBK_MIN_GAP=10*60*1000;
 const AUTOBK_RE=/^otakutrack-sauvegarde(-\d{4}-\d{2}-\d{2}_\d{2}-\d{2})?\.json$/;
 function autobkStamp(d=new Date()){ const p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}`; }
 function backupDataSize(){ return Object.keys(S.tracking||{}).length; }
 function backupLooksEmpty(){ return backupDataSize()===0 && !(S.lists||[]).length && !Object.keys(S.collection||{}).length && !(S.suiviCategories||[]).length; }
+// Lecture/écriture du dossier mémorisé, avec délai max (évite de rester bloqué si IndexedDB ne répond pas)
+const _bkTimeout=(p,ms,fb)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(fb),ms))]);
+const bkGetDir=()=>_bkTimeout(mcKvGet('bkdir'),3000,null);
+const bkSetDir=h=>_bkTimeout(mcKvSet('bkdir',h),3000,null);
+function bkLS(k,v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){} return null; }
 async function autobkFiles(h){
   const out=[];
   for await (const [name,handle] of h.entries()){
@@ -4363,44 +4368,54 @@ function buildBackupObject(){
   };
 }
 function autobkSupported(){ return typeof window.showDirectoryPicker==='function'; }
-function autobkLast(){ try{ return parseInt(localStorage.getItem('ot_autobk_last')||'0')||0; }catch(e){ return 0; } }
+function autobkLast(){ return parseInt(bkLS('ot_autobk_last')||'0')||0; }
 async function autobkRender(){
   const box=document.getElementById('autobk-box'); if(!box) return;
-  if(!autobkSupported()){ box.innerHTML='<b style="font-size:13px">🔁 Sauvegarde automatique</b><p style="font-size:11.5px;color:var(--t3);margin-top:6px;line-height:1.5">Disponible uniquement sur Chrome ou Edge sur ordinateur (le navigateur du téléphone ne permet pas d\'écrire dans un dossier choisi).</p>'; return; }
-  const h=await mcKvGet('bkdir'); const last=autobkLast();
-  const when=last?new Date(last).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short'}):'jamais';
-  let listHtml='';
-  if(h){
-    try{
-      if((await h.queryPermission({mode:'readwrite'}))==='granted'){
-        const files=await autobkFiles(h);
-        listHtml=files.length?`<div style="margin-top:10px;font-size:12px"><b>Sauvegardes dans le dossier (${files.length}/${AUTOBK_KEEP})</b>${files.map((f,i)=>`<div style="color:var(--t2);margin-top:3px">${i===0?'🟢':'⚪'} ${new Date(f.time).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})}${i===0?' <span style="color:var(--t3)">· la plus récente</span>':''} <span style="color:var(--t3)">· ${esc(f.name)} · ${Math.round(f.size/1024)} Ko</span></div>`).join('')}</div>`:'';
-      } else listHtml='<div style="margin-top:8px;font-size:11.5px;color:var(--t3)">Clique sur « Sauvegarder maintenant » pour autoriser l\'accès et voir la liste des sauvegardes.</div>';
-    }catch(e){}
-  }
-  box.innerHTML=`<b style="font-size:13px">🔁 Sauvegarde automatique (à chaque ouverture du site)</b>
-    <div style="font-size:12px;color:var(--t2);margin:8px 0">${h?`Dossier : <b>${esc(h.name)}</b> · dernière sauvegarde : <b>${when}</b>`:'Aucun dossier choisi.'}</div>
+  const title='<b style="font-size:13px">🔁 Sauvegarde automatique (à chaque ouverture du site)</b>';
+  box.innerHTML=title+'<div style="font-size:12px;color:var(--t3);margin-top:8px">Chargement…</div>'; // jamais vide
+  try{
+    if(!autobkSupported()){
+      box.innerHTML='<b style="font-size:13px">🔁 Sauvegarde automatique</b><p style="font-size:11.5px;color:var(--t3);margin-top:6px;line-height:1.5">Disponible uniquement sur Chrome ou Edge sur ordinateur (les autres navigateurs et le téléphone ne permettent pas d\'écrire dans un dossier choisi). Utilise « Télécharger une sauvegarde complète » ci-dessus.</p>';
+      return;
+    }
+    const h=await bkGetDir(); const last=autobkLast();
+    const when=last?new Date(last).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short'}):'jamais';
+    let listHtml='';
+    if(h){
+      try{
+        if((await h.queryPermission({mode:'readwrite'}))==='granted'){
+          const files=await autobkFiles(h);
+          listHtml=files.length?`<div style="margin-top:10px;font-size:12px"><b>Sauvegardes dans le dossier (${files.length}/${AUTOBK_KEEP})</b>${files.map((f,i)=>`<div style="color:var(--t2);margin-top:3px">${i===0?'🟢':'⚪'} ${new Date(f.time).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})}${i===0?' <span style="color:var(--t3)">· la plus récente</span>':''} <span style="color:var(--t3)">· ${esc(f.name)} · ${Math.round(f.size/1024)} Ko</span></div>`).join('')}</div>`:'';
+        } else listHtml='<div style="margin-top:8px;font-size:11.5px;color:var(--t3)">Clique sur « Sauvegarder maintenant » pour autoriser l\'accès et voir la liste des sauvegardes.</div>';
+      }catch(e){}
+    }
+    box.innerHTML=`${title}
+    <div style="font-size:12px;color:var(--t2);margin:8px 0">${h?`Dossier : <b>${esc(h.name)}</b> · dernière sauvegarde : <b>${when}</b>`:'Aucun dossier choisi : la sauvegarde automatique est inactive.'}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="autobkChoose()">📁 ${h?'Changer de dossier':'Choisir le dossier'}</button>${h?`<button class="btn btn-ghost btn-sm" onclick="autobkRun(true)">Sauvegarder maintenant</button><button class="btn btn-ghost btn-sm" onclick="autobkOff()">Désactiver</button>`:''}</div>
     ${listHtml}
     <p style="font-size:11.5px;color:var(--t3);margin-top:8px;line-height:1.5">À chaque ouverture du site, un nouveau fichier daté est créé (au plus un toutes les 10 minutes). On garde les <b>${AUTOBK_KEEP} dernières</b> : la plus ancienne est supprimée quand une nouvelle arrive. Si les données du site semblent vides ou anormalement réduites, rien n'est sauvegardé ni supprimé, pour protéger tes bonnes sauvegardes. Le navigateur ne peut pas sauvegarder site fermé ; au besoin il te demandera de confirmer l'accès au dossier (un clic).</p>`;
+  }catch(e){
+    box.innerHTML=title+`<div style="font-size:12px;color:var(--red);margin:8px 0">Erreur : ${esc(e&&e.message)}</div><button class="btn btn-primary btn-sm" onclick="autobkChoose()">📁 Choisir le dossier</button>`;
+  }
 }
 async function autobkChoose(){
   try{
     const h=await window.showDirectoryPicker({mode:'readwrite',id:'otakutrack-backup'});
-    await mcKvSet('bkdir',h);
+    await bkSetDir(h); bkLS('ot_autobk_never',null);
     await autobkRun(true);
   }catch(e){ if(e&&e.name!=='AbortError') toast('Impossible de choisir le dossier : '+e.message,'err'); }
-  autobkRender();
+  autobkBanner(false); autobkRender();
 }
-async function autobkOff(){ await mcKvSet('bkdir',null); try{ localStorage.removeItem('ot_autobk_last'); }catch(e){} autobkBanner(false); autobkRender(); toast('Sauvegarde automatique désactivée'); }
-let _autobkWarned=false;
+async function autobkOff(){ await bkSetDir(null); bkLS('ot_autobk_last',null); bkLS('ot_autobk_never','1'); autobkBanner(false); autobkRender(); toast('Sauvegarde automatique désactivée'); }
+let _autobkWarned=false, _autobkEmpty=false;
 async function autobkRun(manual){
   try{
-    const h=await mcKvGet('bkdir'); if(!h) return false;
+    _autobkEmpty=false;
+    const h=await bkGetDir(); if(!h) return false;
     // ── Garde-fous (sauvegarde automatique seulement) ──
     if(!manual){
-      if(backupLooksEmpty()) return false; // données vides : on ne touche à rien
-      let lastCount=0; try{ lastCount=parseInt(localStorage.getItem('ot_autobk_count')||'0')||0; }catch(e){}
+      if(backupLooksEmpty()){ _autobkEmpty=true; return false; } // données pas encore chargées / vides : on ne touche à rien
+      const lastCount=parseInt(bkLS('ot_autobk_count')||'0')||0;
       if(lastCount>=10 && backupDataSize()<lastCount*0.5){
         if(!_autobkWarned){ _autobkWarned=true; toast('Sauvegarde automatique suspendue : tes données semblent incomplètes (tes anciennes sauvegardes sont intactes).','err'); }
         return false;
@@ -4409,7 +4424,7 @@ async function autobkRun(manual){
     } else if(backupLooksEmpty() && !confirm('Tes données semblent vides. Créer quand même une sauvegarde ?')) return false;
     let perm=await h.queryPermission({mode:'readwrite'});
     if(perm!=='granted'){
-      if(!manual){ autobkBanner(true); return false; }   // il faut un clic de l'utilisateur
+      if(!manual){ autobkBanner(true,'perm'); return false; }   // il faut un clic de l'utilisateur
       perm=await h.requestPermission({mode:'readwrite'});
       if(perm!=='granted'){ toast('Accès au dossier refusé','err'); return false; }
     }
@@ -4420,29 +4435,36 @@ async function autobkRun(manual){
     // On ne garde que les 5 plus récentes : les plus anciennes sont supprimées
     const files=await autobkFiles(h);
     for(const f of files.slice(AUTOBK_KEEP)){ try{ await h.removeEntry(f.name); }catch(e){} }
-    try{ localStorage.setItem('ot_autobk_last',String(Date.now())); localStorage.setItem('ot_autobk_count',String(backupDataSize())); }catch(e){}
+    bkLS('ot_autobk_last',String(Date.now())); bkLS('ot_autobk_count',String(backupDataSize()));
     autobkBanner(false); autobkRender();
     if(manual) toast('Sauvegarde enregistrée ✓','ok');
     return true;
   }catch(e){ if(manual) toast('Sauvegarde impossible : '+e.message,'err'); return false; }
 }
-function autobkBanner(show){
+// Bannière de rappel : mode 'choose' (aucun dossier choisi) ou 'perm' (accès à reconfirmer en un clic)
+function autobkBanner(show,mode){
   let b=document.getElementById('autobk-banner');
   if(!show){ if(b) b.remove(); return; }
   if(b) return;
+  let later=false; try{ later=!!sessionStorage.getItem('ot_autobk_later'); }catch(e){}
+  if(later) return;
   b=document.createElement('div'); b.id='autobk-banner';
   b.style.cssText='position:fixed;bottom:16px;right:16px;z-index:9999;background:var(--bg2);border:1px solid var(--acc);border-radius:12px;padding:12px 14px;font-size:12.5px;box-shadow:0 8px 32px rgba(0,0,0,.5);max-width:300px';
-  b.innerHTML='🔁 Sauvegarde automatique : un clic pour confirmer.<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="autobkRun(true)">Sauvegarder</button><button class="btn btn-ghost btn-sm" onclick="autobkBanner(false)">Plus tard</button></div>';
+  const msg=mode==='choose'?'🔁 La sauvegarde automatique est inactive : choisis un dossier pour qu\'elle reprenne (5 fichiers datés gardés).':'🔁 Sauvegarde automatique : un clic pour confirmer l\'accès au dossier.';
+  const act=mode==='choose'?'autobkChoose()':'autobkRun(true)';
+  b.innerHTML=`${msg}<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="${act}">${mode==='choose'?'Choisir le dossier':'Sauvegarder'}</button><button class="btn btn-ghost btn-sm" onclick="try{sessionStorage.setItem('ot_autobk_later','1')}catch(e){};autobkBanner(false)">Plus tard</button>${mode==='choose'?`<button class="btn btn-ghost btn-sm" onclick="bkLS('ot_autobk_never','1');autobkBanner(false)">Ne plus demander</button>`:''}</div>`;
   document.body.appendChild(b);
 }
-async function autobkCheck(){
+async function autobkCheck(retry){
   try{
     if(!autobkSupported()) return;
-    const h=await mcKvGet('bkdir'); if(!h) return;
+    const h=await bkGetDir();
+    if(!h){ if(!bkLS('ot_autobk_never')) autobkBanner(true,'choose'); return; }
     await autobkRun(false);
+    if(_autobkEmpty && !retry) setTimeout(()=>autobkCheck(true),12000); // données Firebase pas encore arrivées : on réessaie
   }catch(e){}
 }
-setTimeout(autobkCheck,3000);
+setTimeout(()=>autobkCheck(false),3000);
 function exportFullBackup(){
   const backup={
     _meta:{app:'OtakuTrack', exportedAt:new Date().toISOString(), version:1},
