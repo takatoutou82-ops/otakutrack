@@ -1115,6 +1115,12 @@ textarea.fi{resize:vertical;min-height:72px}
 .ctl-item-name:empty::before{content:'Renommer…';opacity:.5;font-style:italic;font-weight:400}
 .ctl-item-del{position:absolute;top:5px;right:5px;background:rgba(0,0,0,.8);color:#fff;font-size:14px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:6px;opacity:0;transition:opacity .15s;z-index:2}
 .ctl-item:hover .ctl-item-del{opacity:1}
+.ctl-item-num{position:absolute;top:5px;left:5px;min-width:26px;height:24px;padding:0 6px;box-sizing:border-box;background:rgba(0,0,0,.8);color:rgba(255,255,255,.55);font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;border-radius:6px;opacity:0;transition:opacity .15s;z-index:2;cursor:pointer}
+.ctl-item-num.has{opacity:1;background:var(--acc);color:#fff}
+.ctl-item:hover .ctl-item-num,.ctl-item-num.editing{opacity:1}
+.ctl-item-num.editing{width:56px;padding:0;background:transparent}
+.sv-cov{position:relative}
+.ctl-item-numshow{position:absolute;top:3px;left:3px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;background:var(--acc);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;border-radius:5px}
 .ctl-pool{display:flex;flex-wrap:wrap;gap:10px;padding:14px;background:var(--bg3);border:1.5px dashed var(--border2);border-radius:12px;min-height:240px;align-items:center}
 .ctl-pool-add{width:160px;height:224px;border-radius:10px;border:1.5px dashed var(--border2);display:flex;align-items:center;justify-content:center;font-size:36px;color:var(--t3);cursor:pointer;flex-shrink:0;transition:all .15s}
 .ctl-pool-add:hover{border-color:var(--acc);color:var(--acc)}
@@ -3356,8 +3362,7 @@ function statusClass(s){
 function esc(s){return String(s||'').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
 
 // ─── Échelle de notation /20 avec commentaires ───
-// De 20 à 14 : paliers de 0.5 (correspond aux 7 tiers de la tier list)
-// De 13 à 0 : paliers d'un point entier
+// De 20 à 0 : paliers de 0.5 partout (les commentaires ci-dessous restent ceux des notes entières / demi-notes clés)
 const RATING_COMMENTS={
   20:"Chef-d'œuvre absolu. Une œuvre qui me marque profondément et frôle la perfection.",
   19.5:"Presque parfait. Il ne lui manque qu'un détail.",
@@ -3387,11 +3392,10 @@ const RATING_COMMENTS={
   1:"L'une des pires œuvres que j'ai vues.",
   0:"Inregardable."
 };
-// Valeurs valides, de la plus haute à la plus basse : 0.5 en 0.5 de 20 à 14, puis 1 en 1 de 13 à 0
+// Valeurs valides, de la plus haute à la plus basse : 0.5 en 0.5 de 20 à 0
 const RATING_VALUES=(()=>{
   const vals=[];
-  for(let v=40;v>=28;v--) vals.push(v/2); // 20 → 14, pas de 0.5
-  for(let v=13;v>=0;v--) vals.push(v);     // 13 → 0, pas de 1
+  for(let v=40;v>=0;v--) vals.push(v/2); // 20 → 0, pas de 0.5
   return vals;
 })();
 // Génère les <option> d'un sélecteur de note (affichage simple, sans commentaire :
@@ -4086,7 +4090,7 @@ function renderWorkPage(w){
     save();
   }
 
-  // Rating 0-20 (paliers 0.5 de 14 à 20, paliers 1 de 0 à 13), avec commentaire
+  // Rating 0-20 (paliers de 0.5), avec commentaire
   const myRating=t.rating||0;
   const isPlanifie=(t.status||'')==='Planifié';
   const ratingHtml=isPlanifie
@@ -7949,23 +7953,23 @@ function splitTierHalf(items, tierIdx, tiersArr){
   return {low, high};
 }
 
-// ─── TIER LIST BIS (notes 0 à 14, paliers d'un point entier) ───
+// ─── TIER LIST BIS (notes 0 à 14.5, cases d'un point entier avec trait entre x et x,5) ───
 const TIERS_LOW=[
   {label:'14', base:14, high:14.5, color:'#5eead4',bg:'rgba(94,234,212,.18)'},
   {label:'13', base:13, high:13.5, color:'#67e8b8',bg:'rgba(103,232,184,.18)'},
   {label:'12', base:12, high:12.5, color:'#86efac',bg:'rgba(134,239,172,.18)'},
   {label:'11', base:11, high:11.5, color:'#bef264',bg:'rgba(190,242,100,.18)'},
   {label:'10', base:10, high:10.5, color:'#fde047',bg:'rgba(253,224,71,.18)'},
-  {label:'9',  base:9,  high:null, color:'#fdba74',bg:'rgba(253,186,116,.18)'},
-  {label:'8',  base:8,  high:null, color:'#fb923c',bg:'rgba(251,146,60,.18)'},
-  {label:'7',  base:7,  high:null, color:'#f87171',bg:'rgba(248,113,113,.18)'},
-  {label:'6',  base:6,  high:null, color:'#ef4444',bg:'rgba(239,68,68,.18)'},
-  {label:'5',  base:5,  high:null, color:'#dc2626',bg:'rgba(220,38,38,.18)'},
-  {label:'4',  base:4,  high:null, color:'#b91c1c',bg:'rgba(185,28,28,.18)'},
-  {label:'3',  base:3,  high:null, color:'#991b1b',bg:'rgba(153,27,27,.18)'},
-  {label:'2',  base:2,  high:null, color:'#7f1d1d',bg:'rgba(127,29,29,.18)'},
-  {label:'1',  base:1,  high:null, color:'#525252',bg:'rgba(82,82,82,.18)'},
-  {label:'0',  base:0,  high:null, color:'#3f3f3f',bg:'rgba(63,63,63,.18)'},
+  {label:'9',  base:9,  high:9.5, color:'#fdba74',bg:'rgba(253,186,116,.18)'},
+  {label:'8',  base:8,  high:8.5, color:'#fb923c',bg:'rgba(251,146,60,.18)'},
+  {label:'7',  base:7,  high:7.5, color:'#f87171',bg:'rgba(248,113,113,.18)'},
+  {label:'6',  base:6,  high:6.5, color:'#ef4444',bg:'rgba(239,68,68,.18)'},
+  {label:'5',  base:5,  high:5.5, color:'#dc2626',bg:'rgba(220,38,38,.18)'},
+  {label:'4',  base:4,  high:4.5, color:'#b91c1c',bg:'rgba(185,28,28,.18)'},
+  {label:'3',  base:3,  high:3.5, color:'#991b1b',bg:'rgba(153,27,27,.18)'},
+  {label:'2',  base:2,  high:2.5, color:'#7f1d1d',bg:'rgba(127,29,29,.18)'},
+  {label:'1',  base:1,  high:1.5, color:'#525252',bg:'rgba(82,82,82,.18)'},
+  {label:'0',  base:0,  high:0.5, color:'#3f3f3f',bg:'rgba(63,63,63,.18)'},
 ];
 function getTierIndexLow(rating){
   if(rating>14.5||rating<0) return -1;
@@ -8391,6 +8395,40 @@ function svOnScroll(e){
   });
   requestAnimationFrame(()=>{ _svScrolling=false; });
 }
+// Numéro optionnel d'une image (ex. numéro d'arc) : simple information affichée sur l'image,
+// il n'influence pas le rangement (c'est toi qui ranges en glisser-déposer).
+function ctlNumOf(it){ const n=it&&it.num; return (n===undefined||n===null||n===''||isNaN(n))?null:Number(n); }
+function ctlSortIds(ids,items,order){
+  ids.sort((a,b)=>{
+    const ia=order.indexOf(a), ib=order.indexOf(b);
+    return (ia===-1?9999:ia)-(ib===-1?9999:ib);
+  });
+  return ids;
+}
+function ctlNumBadge(it){ const n=ctlNumOf(it); return n===null?'':`<div class="ctl-item-numshow">${n}</div>`; }
+function editCtlItemNum(e,id){
+  const ctl=(S.customTierLists||[]).find(l=>l.id===S.currentCtlId);
+  if(!ctl||!ctl.items||!ctl.items[id]) return;
+  const el=e.currentTarget, cur=ctlNumOf(ctl.items[id]);
+  const input=document.createElement('input');
+  input.type='number'; input.step='any'; input.value=cur===null?'':cur; input.placeholder='n°';
+  input.style.cssText='width:100%;background:rgba(0,0,0,.92);border:1px solid var(--acc);border-radius:6px;color:#fff;font-size:13px;font-weight:800;text-align:center;padding:3px 2px;outline:none;box-sizing:border-box';
+  input.onclick=ev=>ev.stopPropagation();
+  el.innerHTML=''; el.appendChild(input); el.classList.add('editing');
+  input.focus(); input.select();
+  let finished=false;
+  function done(cancel){
+    if(finished) return; finished=true;
+    if(!cancel){
+      const v=input.value.trim();
+      if(v===''||isNaN(v)) delete ctl.items[id].num; else ctl.items[id].num=Number(v);
+      save();
+    }
+    renderCtlDetail();
+  }
+  input.onblur=()=>done(false);
+  input.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') done(false); if(ev.key==='Escape') done(true); };
+}
 function ctlZoneIds(ctl, block, tierIdx, sub){
   const items=ctl.items||{}, assign=ctl.assign||{}, orders=ctl.orders||{};
   const ids=Object.keys(items).filter(id=>{
@@ -8398,11 +8436,7 @@ function ctlZoneIds(ctl, block, tierIdx, sub){
     return a && a.block===block && a.tierIdx===tierIdx && (a.sub||null)===(sub||null);
   });
   const order=orders[`${block}_${tierIdx}_${sub||'x'}`]||[];
-  ids.sort((a,b)=>{
-    const ia=order.indexOf(a), ib=order.indexOf(b);
-    return (ia===-1?9999:ia)-(ib===-1?9999:ib);
-  });
-  return ids;
+  return ctlSortIds(ids,items,order);
 }
 function renderCtlSplitView(){
   const el=document.getElementById('ctl-grid');
@@ -8438,7 +8472,7 @@ function renderCtlSplitView(){
     if(block==='low' && total===0) return '';
     const itemHtml=id=>{
       const it=(ctl.items||{})[id]; if(!it) return '';
-      return `<div class="sv-item" title="${esc(it.name||'')}"><div class="sv-cov"><img src="${it.img||''}" loading="lazy" onerror="this.style.visibility='hidden'"></div><div class="sv-iname">${esc(it.name||'')}</div></div>`;
+      return `<div class="sv-item" title="${esc(it.name||'')}"><div class="sv-cov"><img src="${it.img||''}" loading="lazy" onerror="this.style.visibility='hidden'">${ctlNumBadge(it)}</div><div class="sv-iname">${esc(it.name||'')}</div></div>`;
     };
     const zone=parts.map(p=>p.map(itemHtml).join('')).join(parts.length>1?'<div class="sv-sep"></div>':'');
     const lbl=tier.high!=null?`${tier.base}<br><span style="font-size:8px;opacity:.7">/${tier.high}</span>`:`${tier.base}`;
@@ -8525,20 +8559,12 @@ function renderCtlDetail(){
       return a && a.block===block && a.tierIdx===tierIdx && (a.sub||null)===(sub||null);
     });
     const order=orders[orderKey(block,tierIdx,sub)]||[];
-    ids.sort((a,b)=>{
-      const ia=order.indexOf(a), ib=order.indexOf(b);
-      return (ia===-1?9999:ia)-(ib===-1?9999:ib);
-    });
-    return ids;
+    return ctlSortIds(ids,items,order);
   };
   const poolIds=(()=>{
     const ids=Object.keys(items).filter(id=>!assign[id]);
     const order=orders['pool']||[];
-    ids.sort((a,b)=>{
-      const ia=order.indexOf(a), ib=order.indexOf(b);
-      return (ia===-1?9999:ia)-(ib===-1?9999:ib);
-    });
-    return ids;
+    return ctlSortIds(ids,items,order);
   })();
 
   const renderItem=id=>{
@@ -8548,6 +8574,7 @@ function renderCtlDetail(){
       ondragstart="ctlItemDragStart(event,'${id}')" ondragend="ctlItemDragEnd(event)"
       title="${esc(it.name||'')}">
       <img src="${it.img||''}" loading="lazy" onerror="this.style.background='#3a2020';this.alt='⚠ image introuvable'">
+      <div class="ctl-item-num${ctlNumOf(it)!==null?' has':''}" onclick="event.stopPropagation();editCtlItemNum(event,'${id}')" title="Numéro (arc, ordre…) — vide = aucun">${ctlNumOf(it)!==null?ctlNumOf(it):'#'}</div>
       <div class="ctl-item-name" ondblclick="event.stopPropagation();renameCtlItem(event,'${id}')" title="Double-clic pour renommer">${esc(it.name||'')}</div>
       <div class="ctl-item-del" onclick="event.stopPropagation();removeCtlItem('${id}')">✕</div>
     </div>`;
