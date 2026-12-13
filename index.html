@@ -1810,6 +1810,27 @@ body::after{
   </div>
 </div>
 
+<!-- MODAL: EXPORT MANGACOLLEC -->
+<div class="modal-bg" id="m-mc-export">
+  <div class="modal" style="max-width:580px;width:100%;max-height:90vh;overflow-y:auto">
+    <div class="modal-title">📥 Export MangaCollec <span class="modal-close" onclick="closeM('m-mc-export')">✕</span></div>
+    <div id="mc-export-status" style="font-size:12.5px;line-height:1.6;margin-bottom:12px"></div>
+    <ol style="font-size:12.5px;line-height:1.75;padding-left:18px;color:var(--t2);margin:0">
+      <li>Clique sur <b>« Copier le script »</b> ci-dessous.</li>
+      <li>Ouvre <a href="https://www.mangacollec.com" target="_blank" style="color:var(--acc2)">mangacollec.com</a> (connecté à ton compte), puis <b>F12</b> → onglet <b>Console</b>.</li>
+      <li>Colle le script puis Entrée (la première fois, Chrome demande de taper <code>allow pasting</code>).</li>
+      <li>Quand le script l'indique, clique sur n'importe quel onglet du site (par ex. « Planning »).</li>
+      <li>Attends la fin : un fichier <b>mangacollec.json</b> se télécharge, ou le script dit « rien de nouveau ».</li>
+      <li>Dépose ce fichier dans ton GitHub, dossier <b>data/</b> (« Add file » → « Upload files »), puis « Commit ». Vercel met le site à jour tout seul.</li>
+    </ol>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+      <button class="btn btn-primary btn-sm" id="mc-export-copy" onclick="mcExportCopy()">📋 Copier le script</button>
+      <button class="btn btn-ghost btn-sm" onclick="window.open('https://www.mangacollec.com','_blank')">Ouvrir mangacollec.com</button>
+      <button class="btn btn-ghost btn-sm" onclick="mcExportStatus(true)">↻ Revérifier le fichier</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: CATÉGORIE CBZ — DÉTAIL -->
 <div class="modal-bg" id="m-cbz-cat">
   <div class="modal" style="max-width:640px;width:100%;max-height:90vh;overflow-y:auto">
@@ -2529,6 +2550,7 @@ body::after{
     <div id="ct-phys">
       <div class="library-header">
         <button class="library-add-btn" onclick="openAddPhysCat()" style="border-color:var(--acc3);color:var(--acc2)">📂 Nouvelle catégorie</button>
+        <button class="library-add-btn" onclick="mcExportOpen()" style="border-color:var(--acc3);color:var(--acc2)">📥 Export MangaCollec</button>
       </div>
       <div id="mc-coll-extra"></div>
       <div id="phys-library"></div>
@@ -5746,9 +5768,10 @@ function mcCompactSeries(d,id){
   return {id,title:s.title||'',ts:Date.now(),eds,vols,boxes,authors};
 }
 async function mcGetSeries(id,force){
+  await mcLoadBundle();
   const key='series:'+id;
   const c=await mcKvGet(key);
-  if(c && !force && Date.now()-c.ts<MC_SER_TTL){ _mcMem[id]=c; return c; }
+  if(c && !force && Date.now()-c.ts<MC_SER_TTL && c.ts>_mcBundleTs){ _mcMem[id]=c; return c; }
   try{
     const d=await mcFetch('series',{id});
     const cs=mcCompactSeries(d,id);
@@ -5757,8 +5780,9 @@ async function mcGetSeries(id,force){
   }catch(e){ if(c) return c; throw e; }
 }
 async function mcGetIndex(){
+  await mcLoadBundle();
   const c=await mcKvGet('index');
-  if(c && Date.now()-c.ts<MC_IDX_TTL) return c.list;
+  if(c && Date.now()-c.ts<MC_IDX_TTL && c.ts>_mcBundleTs) return c.list;
   try{
     const d=await mcFetch('series');
     const arr=Array.isArray(d)?d:(d.series||[]);
@@ -5808,7 +5832,7 @@ async function mcRenderEditions(force){
   box.innerHTML='<div class="loading"><div class="spin"></div> Chargement des éditions…</div>';
   let ser;
   try{ ser=await mcGetSeries(sid,!!force); }
-  catch(e){ if(!S.currentWork||S.currentWork.mal_id!==w.mal_id) return; box.innerHTML='<div class="mc-msg">Impossible de charger MangaCollec ('+esc(e.message)+').<br><button class="btn btn-ghost btn-sm" onclick="mcRenderEditions(true)" style="margin-top:8px">↻ Réessayer</button> <button class="btn btn-ghost btn-sm" onclick="mcUnlink()" style="margin-top:8px">Dissocier</button></div>'; return; }
+  catch(e){ if(!S.currentWork||S.currentWork.mal_id!==w.mal_id) return; box.innerHTML='<div class="mc-msg">'+mcErrMsg(e)+'<br><button class="btn btn-ghost btn-sm" onclick="mcRenderEditions(true)" style="margin-top:8px">↻ Réessayer</button> <button class="btn btn-ghost btn-sm" onclick="mcUnlink()" style="margin-top:8px">Dissocier</button></div>'; return; }
   if(!S.currentWork||S.currentWork.mal_id!==w.mal_id) return;
   mcDrawSeries(ser);
 }
@@ -5945,7 +5969,8 @@ async function mcRenderMatch(w){
     if(ex.length===1){ mcLink(ex[0].id); return; }
   }
   const fr=((w.titles||[]).find(t=>t.type==='French')||{}).title||'';
-  box.innerHTML=`<div class="mc-msg">${err?'Recherche automatique indisponible ('+esc(err.message)+').':'MangaCollec n\'utilise que les <b>titres français</b> : cherche le titre français de la série.'}</div>
+  const noFr=!!_mcList&&!mcCandidates(_mcList,titles).length;
+  box.innerHTML=`<div class="mc-msg">${err?mcErrMsg(err):(noFr?'🇫🇷 <b>Non disponible en français</b> : cette œuvre n\'a pas été trouvée sur MangaCollec. Tu peux essayer avec un autre titre ci-dessous.':'MangaCollec n\'utilise que les <b>titres français</b> : cherche le titre français de la série.')}</div>
     ${_mcList?`<div class="mc-sub">Rechercher sur MangaCollec</div><input id="mc-q" class="mc-in" value="${esc(fr)}" placeholder="Titre français (ex : L'Attaque des Titans)" oninput="mcSearchUI()"><div id="mc-cands" class="mc-cands" style="margin-top:8px"></div>`:''}
     <div class="mc-sub">Ou colle le lien MangaCollec (série ou édition)</div>
     <div style="display:flex;gap:6px"><input id="mc-manual" class="mc-in" placeholder="https://www.mangacollec.com/series/…" onkeydown="if(event.key==='Enter'){event.preventDefault();mcManualLink()}" onpaste="setTimeout(mcManualLink,80)"><button class="btn btn-sm" onclick="mcManualLink()">Lier</button></div>`;
@@ -6131,19 +6156,38 @@ const MC_CACHE_KEY='ot_mc_cal_v1', MC_PUB_KEY='ot_mc_pub_v1', MC_MAX_MONTHS=5;
 let _mcStale=false;
 let _mcLastErr='';   // dernière cause d'échec MangaCollec (affichée dans le planning)
 
+// ─── Source des données : fichier d'export « data/mangacollec.json » (voir 📥 Export MangaCollec) ───
+// MangaCollec n'accepte plus les requêtes du relais Vercel : les données sont exportées depuis ton navigateur
+// (script de la fenêtre « Export MangaCollec »), déposées dans le dépôt GitHub, puis lues ici.
+const MC_BUNDLE_URL='data/mangacollec.json';
+let _mcBundle=null, _mcBundleP=null, _mcBundleTs=0;
+function mcLoadBundle(force){
+  if(_mcBundleP&&!force) return _mcBundleP;
+  _mcBundleP=fetch(MC_BUNDLE_URL,{cache:'no-cache'})
+    .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(b=>{ _mcBundle=b; _mcBundleTs=Date.parse(b.exported_at)||0; return b; })
+    .catch(()=>{ _mcBundle=null; _mcBundleTs=0; return null; });
+  return _mcBundleP;
+}
 async function mcFetch(path,params){
-  if(!MC_PROXY) throw new Error('relais MangaCollec non configuré (MAL_PROXY)');
-  const qs=Object.entries(params||{}).map(([k,v])=>'&'+k+'='+encodeURIComponent(v)).join('');
-  const ctrl=new AbortController();
-  const t=setTimeout(()=>ctrl.abort(),20000);
-  try{
-    const r=await fetch(MC_PROXY+'?path='+encodeURIComponent(path)+qs,{signal:ctrl.signal});
-    if(!r.ok){
-      let d=''; try{ const j=await r.json(); d=(j.detail||j.error||'').toString().slice(0,200); }catch(e){}
-      throw new Error('relais MangaCollec HTTP '+r.status+(d?' — '+d:''));
-    }
-    return await r.json();
-  } finally { clearTimeout(t); }
+  const b=await mcLoadBundle();
+  const err=(m,c)=>{ const e=new Error(m); e.code=c; return e; };
+  if(!b) throw err('aucun export MangaCollec trouvé','NOBUNDLE');
+  params=params||{};
+  if(path==='publishers'&&b.publishers) return b.publishers;
+  if(path==='planning'){ const d=(b.planning||{})[params.month]; if(d) return d; throw err('mois '+params.month+' absent de l\'export','NOEXPORT'); }
+  if(path==='series'&&!params.id&&b.series_index) return b.series_index;
+  if(path==='series'&&params.id){ const d=(b.series||{})[params.id]; if(d) return d; throw err('cette série n\'est pas encore dans ton export','NOEXPORT'); }
+  if(path==='editions'&&params.id){
+    for(const sid in (b.series||{})){ const e=((b.series[sid]||{}).editions||[]).find(x=>x.id===params.id); if(e) return {editions:[e]}; }
+    throw err('édition absente de l\'export','NOEXPORT');
+  }
+  throw err('donnée absente de l\'export','NOEXPORT');
+}
+function mcErrMsg(e){
+  if(e&&e.code==='NOEXPORT') return 'Cette série est sur MangaCollec mais <b>pas encore dans ton export</b>. <button class="btn btn-ghost btn-sm" onclick="mcExportOpen()">📥 Mettre à jour l\'export</button>';
+  if(e&&e.code==='NOBUNDLE') return 'Aucun export MangaCollec trouvé. <button class="btn btn-ghost btn-sm" onclick="mcExportOpen()">📥 Faire l\'export</button>';
+  return 'Impossible de charger MangaCollec ('+esc((e&&e.message)||'')+').';
 }
 function mcLoad(key,fallback){ try{ return JSON.parse(localStorage.getItem(key))||fallback; }catch(e){ return fallback; } }
 function mcSave(key,val){
@@ -6151,8 +6195,9 @@ function mcSave(key,val){
   catch(e){ try{ localStorage.removeItem(MC_CACHE_KEY); }catch(_){} return false; }
 }
 async function mcGetPublishers(){
+  await mcLoadBundle();
   const c=mcLoad(MC_PUB_KEY,null);
-  if(c && c.map && Date.now()-c.ts<MC_TTL_PUB) return c.map;
+  if(c && c.map && Date.now()-c.ts<MC_TTL_PUB && c.ts>_mcBundleTs) return c.map;
   try{
     const d=await mcFetch('publishers');
     const map={}; (d.publishers||[]).forEach(p=>{ map[p.id]=p.title; });
@@ -6193,11 +6238,13 @@ function mcHydrate(rows){
   });
 }
 function mcIsFresh(monthKey,ts){
+  if(_mcBundleTs && ts<_mcBundleTs) return false;   // données plus anciennes que le dernier export
   const now=new Date(), cur=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
   const ttl=monthKey<cur?MC_TTL_PAST:MC_TTL_MONTH;
   return Date.now()-ts<ttl;
 }
 async function mcRefreshMonth(monthKey,force){
+  await mcLoadBundle();
   const store=mcLoad(MC_CACHE_KEY,{});
   const hit=store[monthKey];
   if(hit && !force && mcIsFresh(monthKey,hit.ts)) return {rows:hit.rows,fromCache:true};
@@ -11305,6 +11352,130 @@ function physCatAddWork(malId,title,cover){
   toast('Ajoutée à la catégorie ✓','ok');
 }
 
+
+
+// ══════════════════════════════════════════════════════
+// ─── EXPORT MANGACOLLEC (script exécuté sur mangacollec.com) ───
+// ══════════════════════════════════════════════════════
+// Ce code est copié tel quel dans la console de mangacollec.com : il NE DOIT RIEN utiliser du site OtakuTrack.
+// Il reprend les en-têtes de ta propre session (capturés lors d'un clic sur le site), puis lit lentement :
+// éditeurs, liste des séries, planning de tous les mois (mois précédent → +12) et les éditions de TES séries.
+async function mcExporterFn(IDS){
+  const API='https://api.mangacollec.com';
+  const log=(...a)=>console.log('%c[OtakuTrack]','color:#ff4438;font-weight:bold',...a);
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const realFetch=window.fetch, origFetch=window.fetch.bind(window);
+  const KEEP=['authorization','accept','accept-language','content-type','x-app-build-number','x-app-version','x-system-name','x-system-version'];
+  let hdrs=null; const waiters=[];
+  window.fetch=function(input,init){
+    try{
+      const url=typeof input==='string'?input:((input&&input.url)||String(input||''));
+      if(url.indexOf(API)===0){
+        const h=new Headers((init&&init.headers)||(input&&input.headers)||{});
+        if(h.has('authorization')){ const o={}; h.forEach((v,k)=>{ if(KEEP.indexOf(k.toLowerCase())>=0) o[k]=v; }); hdrs=o; waiters.splice(0).forEach(r=>r()); }
+      }
+    }catch(e){}
+    return origFetch.apply(this,arguments);
+  };
+  async function needAuth(msg){
+    hdrs=null; log(msg);
+    await Promise.race([new Promise(r=>waiters.push(r)), sleep(120000).then(()=>{ throw new Error('Aucun clic détecté pendant 2 minutes : relance le script.'); })]);
+    await sleep(400);
+  }
+  async function get(path,n){
+    n=n||0;
+    if(!hdrs) await needAuth('👉 Clique maintenant sur un onglet du site (par ex. « Planning ») pour que le script utilise ta session.');
+    const r=await origFetch(API+path,{headers:hdrs});
+    if(r.status===401&&n<3){ await needAuth('Session expirée : clique à nouveau sur un onglet du site.'); return get(path,n+1); }
+    if(r.status===429&&n<3){ log('Trop de requêtes : pause de 20 s…'); await sleep(20000); return get(path,n+1); }
+    if(!r.ok) throw new Error(path+' → HTTP '+r.status);
+    return r.json();
+  }
+  try{
+    const out={version:1,exported_at:new Date().toISOString(),publishers:null,series_index:null,planning:{},series:{}};
+    log('Étape 1/4 : éditeurs'); out.publishers=await get('/v2/publishers'); await sleep(600);
+    log('Étape 2/4 : liste des séries');
+    const si=await get('/v2/series'); const arr=Array.isArray(si)?si:(si.series||[]);
+    out.series_index={series:arr.map(x=>({id:x.id,title:x.title,type_id:x.type_id,adult_content:x.adult_content?1:0})),types:si.types||[]};
+    log('   '+arr.length+' séries sur MangaCollec'); await sleep(600);
+    const now=new Date(), months=[];
+    for(let i=-1;i<=12;i++){ const d=new Date(now.getFullYear(),now.getMonth()+i,1); months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')); }
+    log('Étape 3/4 : planning de '+months.length+' mois');
+    for(const m of months){ out.planning[m]=await get('/v2/planning?month='+m); await sleep(700); }
+    const ids=new Set((IDS||[]).filter(Boolean));
+    try{ const c=await get('/v2/users/me/collection'); (c.series||[]).forEach(x=>ids.add(x.id)); }catch(e){ log('Collection du compte non lue ('+e.message+')'); }
+    const list=Array.from(ids).slice(0,400);
+    log('Étape 4/4 : éditions de '+list.length+' séries (une toutes les 0,7 s)');
+    let bad=0;
+    for(let i=0;i<list.length;i++){
+      try{ out.series[list[i]]=await get('/v2/series/'+list[i]); }catch(e){ bad++; log('   série ignorée : '+e.message); }
+      if((i+1)%10===0) log('   '+(i+1)+' / '+list.length);
+      await sleep(700);
+    }
+    const body=JSON.stringify(Object.assign({},out,{exported_at:''}));
+    const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body));
+    const hash=Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    let prev=null; try{ prev=localStorage.getItem('ot_export_hash'); }catch(e){}
+    if(prev===hash && !confirm('Rien de nouveau depuis ton dernier export. Le télécharger quand même ?')){
+      log('✅ Rien de nouveau : aucun fichier créé.'); return;
+    }
+    const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='mangacollec.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    try{ localStorage.setItem('ot_export_hash',hash); }catch(e){}
+    log('✅ Terminé : mangacollec.json ('+(blob.size/1048576).toFixed(1)+' Mo), '+Object.keys(out.series).length+' séries'+(bad?', '+bad+' ignorée(s)':'')+'. Dépose-le dans GitHub, dossier data/.');
+  }catch(e){
+    console.error('[OtakuTrack] Échec :',e.message);
+  }finally{
+    window.fetch=realFetch;
+  }
+}
+function mcExportScript(){
+  const ids=[...new Set(Object.values(S.mcMap||{}))];
+  return '('+mcExporterFn.toString()+')('+JSON.stringify(ids)+');';
+}
+async function mcExportCopy(){
+  const txt=mcExportScript(), btn=document.getElementById('mc-export-copy');
+  try{ await navigator.clipboard.writeText(txt); if(btn) btn.textContent='✓ Copié !'; toast('Script copié — colle-le dans la console de mangacollec.com','ok'); setTimeout(()=>{ if(btn) btn.textContent='📋 Copier le script'; },2500); }
+  catch(e){ prompt('Copie ce script (Ctrl+C) :',txt); }
+}
+async function mcExportStatus(force){
+  const el=document.getElementById('mc-export-status'); if(!el) return;
+  el.innerHTML='<div style="color:var(--t3)">Vérification du fichier d\'export…</div>';
+  const b=await mcLoadBundle(force);
+  const mine=[...new Set(Object.values(S.mcMap||{}))];
+  if(!b){ el.innerHTML='<div class="mc-msg">❌ Aucun export trouvé (<code>data/mangacollec.json</code>). Fais l\'export ci-dessous.</div>'; return; }
+  const days=Math.floor((Date.now()-Date.parse(b.exported_at))/86400000);
+  const miss=mine.filter(id=>!(b.series||{})[id]).length;
+  el.innerHTML=`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
+    ✅ Export du <b>${new Date(b.exported_at).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short'})}</b> ${days>=7?`<span style="color:#fbbf24">(il y a ${days} jours : à relancer)</span>`:`(il y a ${days} j)`}<br>
+    <span style="color:var(--t3)">${Object.keys(b.planning||{}).length} mois de planning · ${Object.keys(b.series||{}).length} séries avec éditions · ${((b.series_index||{}).series||[]).length} séries au catalogue</span>
+    ${miss?`<br><span style="color:#fbbf24">${miss} de tes séries liées ne sont pas encore dans l'export : relance-le.</span>`:''}
+  </div>`;
+}
+function mcExportOpen(){ const bn=document.getElementById('mc-export-banner'); if(bn) bn.remove(); openM('m-mc-export'); mcExportStatus(false); }
+// Rappel au lancement : pas d'export, export de plus de 7 jours, ou séries liées absentes de l'export
+async function mcExportCheck(){
+  try{
+    const linked=[...new Set(Object.values(S.mcMap||{}))];
+    if(localStorage.getItem('ot_mc_used')!=='1' && !linked.length) return;
+    if(sessionStorage.getItem('ot_mcexp_later')) return;
+    const b=await mcLoadBundle(); let msg='';
+    if(!b) msg='Aucun export MangaCollec trouvé : les éditions physiques et le planning des sorties ne s\'affichent pas.';
+    else{
+      const days=Math.floor((Date.now()-Date.parse(b.exported_at))/86400000);
+      const miss=linked.filter(id=>!(b.series||{})[id]).length;
+      if(days>=7) msg='Ton export MangaCollec date de '+days+' jours : relance-le pour récupérer les nouvelles sorties.';
+      else if(miss) msg=miss+' série(s) liée(s) ne sont pas dans ton export MangaCollec : relance-le.';
+    }
+    if(!msg||document.getElementById('mc-export-banner')) return;
+    const d=document.createElement('div'); d.id='mc-export-banner';
+    d.style.cssText='position:fixed;bottom:16px;left:16px;z-index:9998;background:var(--bg2);border:1px solid var(--acc);border-radius:12px;padding:12px 14px;font-size:12.5px;box-shadow:0 8px 32px rgba(0,0,0,.5);max-width:320px';
+    d.innerHTML='📥 '+msg+'<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="mcExportOpen()">Mettre à jour</button><button class="btn btn-ghost btn-sm" onclick="try{sessionStorage.setItem(\'ot_mcexp_later\',\'1\')}catch(e){};document.getElementById(\'mc-export-banner\').remove()">Plus tard</button></div>';
+    document.body.appendChild(d);
+  }catch(e){}
+}
+setTimeout(mcExportCheck,6000);
 
 // ─── FIREBASE SYNC (Firestore = source unique de vérité) ───
 const FB_CONFIG = {
