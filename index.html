@@ -1810,6 +1810,17 @@ body::after{
   </div>
 </div>
 
+<!-- MODAL: CATÉGORIE CBZ — DÉTAIL -->
+<div class="modal-bg" id="m-cbz-cat">
+  <div class="modal" style="max-width:640px;width:100%;max-height:90vh;overflow-y:auto">
+    <div class="modal-title"><span id="cbz-cat-view-name">Catégorie</span><span class="modal-close" onclick="closeM('m-cbz-cat')">✕</span></div>
+    <div style="font-size:11px;color:var(--t3);margin-bottom:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em">Œuvres <span id="cbz-cat-view-count" style="color:var(--acc)"></span></div>
+    <div id="cbz-cat-view-grid" class="phys-cat-detail-grid" style="margin-bottom:18px"></div>
+    <div style="font-size:11px;color:var(--t3);margin-bottom:8px;font-weight:700;text-transform:uppercase;letter-spacing:.05em">Ajouter une de tes séries CBZ</div>
+    <div id="cbz-cat-add-list" style="max-height:240px;overflow-y:auto"></div>
+  </div>
+</div>
+
 <!-- MODAL: ADD CBZ -->
 <div class="modal-bg" id="m-add-cbz">
   <div class="modal" style="max-width:500px;width:100%">
@@ -1825,6 +1836,7 @@ body::after{
         <div class="fg" style="flex:1"><label class="fl">Tome du</label><input class="fi" id="cbz-from-input" type="number" min="1" placeholder="1"></div>
         <div class="fg" style="flex:1"><label class="fl">Tome au</label><input class="fi" id="cbz-to-input" type="number" min="1" placeholder="38"></div>
       </div>
+      <div class="fg"><label class="fl">Catégorie (optionnel)</label><select class="fi" id="cbz-cat-select"><option value="">Aucune catégorie</option></select></div>
       <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="confirmCbzAdd()">Ajouter</button>
     </div>
   </div>
@@ -2510,8 +2522,6 @@ body::after{
     <div class="coll-tabs">
       <button class="coll-tab on" onclick="switchCollTab(this,'ct-phys')">📚 Physique</button>
       <button class="coll-tab" onclick="switchCollTab(this,'ct-cbz')">📂 CBZ</button>
-      <button class="coll-tab" onclick="switchCollTab(this,'ct-online')">🌐 En ligne</button>
-      <button class="coll-tab" onclick="switchCollTab(this,'ct-boxes')">📦 Coffrets</button>
       <button class="coll-tab" onclick="switchCollTab(this,'ct-wish')">♥ Wishlist</button>
     </div>
 
@@ -2527,30 +2537,21 @@ body::after{
       </div>
     </div>
 
-    <div id="ct-boxes" style="display:none"><div id="mc-boxes-list"></div></div>
     <div id="ct-wish" style="display:none"><div id="mc-wish-list"></div></div>
 
     <!-- CBZ -->
     <div id="ct-cbz" style="display:none">
       <div class="library-header">
         <button class="library-add-btn" onclick="openM('m-add-cbz')">＋ Ajouter une série CBZ</button>
+        <button class="library-add-btn" onclick="openAddCbzCat()" style="border-color:var(--acc3);color:var(--acc2)">📂 Nouvelle catégorie</button>
       </div>
+      <div id="cbz-cat-area"></div>
       <div id="cbz-list"></div>
       <div id="cbz-empty" style="display:none">
         <div class="empty"><div class="empty-icon">📂</div><div class="empty-title">Aucun CBZ renseigné</div></div>
       </div>
     </div>
 
-    <!-- ONLINE -->
-    <div id="ct-online" style="display:none">
-      <div class="library-header">
-        <button class="library-add-btn" onclick="openM('m-add-online')">＋ Ajouter une lecture en ligne</button>
-      </div>
-      <div id="online-list"></div>
-      <div id="online-empty" style="display:none">
-        <div class="empty"><div class="empty-icon">🌐</div><div class="empty-title">Aucune lecture en ligne</div></div>
-      </div>
-    </div>
   </div>
 </div>
 
@@ -2711,6 +2712,7 @@ const S = {
   collectionMeta: {}, // malId -> {title,cover,_knownVolumes,_isOngoing,_customMax} — independent from tracking
   customCovers: {}, // malId -> dataURL
   physCategories: [], // [{id, name, seriesIds:[]}]
+  cbzCategories: [],  // [{id, name, seriesIds:[]}]
   suiviCategories: [], // [{id, name, type, rating, cover, items:[{mal_id,type,title,cover,rating,order}], sort:'manual'}]
   tierImg: null,      // dataURL image tier list importée
   arcsImgs: {},       // malId -> dataURL image arcs
@@ -2740,6 +2742,7 @@ function save(){
       customCovers:S.customCovers,bannerUrl:S.bannerUrl,
       bannerSize:S.bannerSize,bannerPos:S.bannerPos,
       physCategories:S.physCategories||[],
+      cbzCategories:S.cbzCategories||[],
       suiviCategories:S.suiviCategories||[],
       tierImg:S.tierImg||null,arcsImgs:S.arcsImgs||{},
       customTierLists:S.customTierLists||[],
@@ -2766,6 +2769,7 @@ function load(){
       });
     }
     if(d.physCategories) S.physCategories=d.physCategories;
+    if(d.cbzCategories) S.cbzCategories=d.cbzCategories;
     if(d.suiviCategories) S.suiviCategories=d.suiviCategories;
     if(d.tierImg) S.tierImg=d.tierImg;
     if(d.arcsImgs) S.arcsImgs=d.arcsImgs;
@@ -4366,7 +4370,8 @@ function buildBackupObject(){
     tracking:S.tracking||{}, lists:S.lists||[], collection:S.collection||{}, collectionMeta:S.collectionMeta||{},
     profile:S.profile||{}, customCovers:S.customCovers||{}, bannerUrl:S.bannerUrl||null,
     bannerSize:S.bannerSize||null, bannerPos:S.bannerPos||null,
-    physCategories:S.physCategories||[], suiviCategories:S.suiviCategories||[],
+    physCategories:S.physCategories||[],
+    cbzCategories:S.cbzCategories||[], suiviCategories:S.suiviCategories||[],
     tierImg:S.tierImg||null, arcsImgs:S.arcsImgs||{}, customTierLists:S.customTierLists||[],
     allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{}
   };
@@ -4475,7 +4480,8 @@ function exportFullBackup(){
     tracking:S.tracking||{}, lists:S.lists||[], collection:S.collection||{}, collectionMeta:S.collectionMeta||{},
     profile:S.profile||{}, customCovers:S.customCovers||{}, bannerUrl:S.bannerUrl||null,
     bannerSize:S.bannerSize||null, bannerPos:S.bannerPos||null,
-    physCategories:S.physCategories||[], suiviCategories:S.suiviCategories||[],
+    physCategories:S.physCategories||[],
+    cbzCategories:S.cbzCategories||[], suiviCategories:S.suiviCategories||[],
     tierImg:S.tierImg||null, arcsImgs:S.arcsImgs||{}, customTierLists:S.customTierLists||[],
     allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{}
   };
@@ -4535,6 +4541,7 @@ function handleImportBackup(input){
         S.bannerSize=data.bannerSize||null;
         S.bannerPos=data.bannerPos||null;
         S.physCategories=data.physCategories||[];
+        S.cbzCategories=data.cbzCategories||[];
         S.suiviCategories=data.suiviCategories||[];
         S.tierImg=data.tierImg||null;
         S.arcsImgs=data.arcsImgs||{};
@@ -6489,6 +6496,7 @@ function computeFirebaseDocSize(){
     tierImg:tierImgClean,
     arcsImgs:arcsImgsClean,
     physCategories:S.physCategories||[],
+    cbzCategories:S.cbzCategories||[],
     suiviCategories:S.suiviCategories||[],
     customTierLists:customTierListsClean,
     allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{},
@@ -6920,48 +6928,53 @@ function renderCollection(){
     physEl.innerHTML = html;
   }
 
-  // ── CBZ ──
+  // ── CBZ (avec catégories) ──
   const cbzEl=document.getElementById('cbz-list');
   const cbzEmpty=document.getElementById('cbz-empty');
+  const cbzCatEl=document.getElementById('cbz-cat-area');
+  const cbzCats=S.cbzCategories||[];
   const cbzEntries=[];
   collMalIds.forEach(id=>{const t=getMeta(parseInt(id));const c=S.collection[id]||{};(c.cbz||[]).forEach((e,i)=>cbzEntries.push({t,entry:e,idx:i,malId:parseInt(id)}));});
-  if(!cbzEntries.length){if(cbzEl)cbzEl.innerHTML='';if(cbzEmpty)cbzEmpty.style.display='block';}
-  else{
+  const cbzSeries=[...new Set(cbzEntries.map(e=>e.malId))];
+  const cbzSel=document.getElementById('cbz-cat-select');
+  if(cbzSel){ const keep=cbzSel.value; cbzSel.innerHTML='<option value="">Aucune catégorie</option>'+cbzCats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join(''); cbzSel.value=keep; }
+  const cbzEntryHtml=({t,entry,idx,malId})=>{
+    const tomeRange=entry.fromTome&&entry.toTome?`Tome ${entry.fromTome} à ${entry.toTome}`
+      :entry.fromTome?`Depuis tome ${entry.fromTome}`
+      :entry.toTome?`Jusqu\'au tome ${entry.toTome}`:'';
+    return `<div class="media-entry media-cbz">
+      <div class="media-entry-icon">📂</div>
+      <div class="coll-cov"><img src="${t.cover}" loading="lazy"></div>
+      <div class="media-entry-info">
+        <div class="media-entry-title">${esc(t.title||'Série #'+malId)}</div>
+        <div class="media-entry-sub">📁 ${esc(entry.device)}${tomeRange?' · 📖 '+tomeRange:''}</div>
+      </div>
+      <button class="media-entry-del" style="font-size:11px" onclick="assignCbzToCategory(${malId})" title="Catégorie">📂 Catégorie</button>
+      <button class="media-entry-del" onclick="removeCbzEntry(${malId},${idx})">🗑</button>
+    </div>`;
+  };
+  if(!cbzEntries.length&&!cbzCats.length){
+    if(cbzEl)cbzEl.innerHTML=''; if(cbzCatEl)cbzCatEl.innerHTML='';
+    if(cbzEmpty)cbzEmpty.style.display='block';
+  } else {
     if(cbzEmpty)cbzEmpty.style.display='none';
-    if(cbzEl)cbzEl.innerHTML=cbzEntries.map(({t,entry,idx,malId})=>{
-      const tomeRange=entry.fromTome&&entry.toTome?`Tome ${entry.fromTome} à ${entry.toTome}`
-        :entry.fromTome?`Depuis tome ${entry.fromTome}`
-        :entry.toTome?`Jusqu\'au tome ${entry.toTome}`:'';
-      return `<div class="media-entry media-cbz">
-        <div class="media-entry-icon">📂</div>
-        <div class="coll-cov"><img src="${t.cover}" loading="lazy"></div>
-        <div class="media-entry-info">
-          <div class="media-entry-title">${esc(t.title||'Série #'+malId)}</div>
-          <div class="media-entry-sub">📁 ${esc(entry.device)}${tomeRange?' · 📖 '+tomeRange:''}</div>
+    if(cbzCatEl) cbzCatEl.innerHTML=cbzCats.length?`<div class="phys-cat-grid">`+cbzCats.map(cat=>{
+      const ids=cbzSeries.filter(id=>(cat.seriesIds||[]).includes(id));
+      const covers=ids.slice(0,4).map(id=>(getMeta(id).cover||'')).filter(Boolean);
+      const collage=covers.length
+        ? `<div class="phys-cat-collage n${covers.length}">${covers.map(c=>`<div style="background-image:url('${c.replace(/'/g,"\\'")}')"></div>`).join('')}</div>`
+        : `<div class="phys-cat-card-empty">＋ Ajouter des œuvres</div>`;
+      return `<div class="phys-cat-card" onclick="openCbzCategory('${cat.id}')">
+        <button class="phys-cat-card-del" onclick="event.stopPropagation();deleteCbzCat('${cat.id}')" title="Supprimer">🗑</button>
+        <div class="phys-cat-card-covers">${collage}</div>
+        <div class="phys-cat-card-info">
+          <div class="phys-cat-card-name">${esc(cat.name)}</div>
+          <div class="phys-cat-card-count">${ids.length} série${ids.length>1?'s':''}</div>
         </div>
-        <button class="media-entry-del" onclick="removeCbzEntry(${malId},${idx})">🗑</button>
       </div>`;
-    }).join('');
-  }
-
-  // ── En ligne ──
-  const onlineEl=document.getElementById('online-list');
-  const onlineEmpty=document.getElementById('online-empty');
-  const onlineEntries=[];
-  collMalIds.forEach(id=>{const t=getMeta(parseInt(id));const c=S.collection[id]||{};(c.online||[]).forEach((e,i)=>onlineEntries.push({t,entry:e,idx:i,malId:parseInt(id)}));});
-  if(!onlineEntries.length){if(onlineEl)onlineEl.innerHTML='';if(onlineEmpty)onlineEmpty.style.display='block';}
-  else{
-    if(onlineEmpty)onlineEmpty.style.display='none';
-    if(onlineEl)onlineEl.innerHTML=onlineEntries.map(({t,entry,idx,malId})=>`
-      <div class="media-entry media-online">
-        <div class="media-entry-icon">🌐</div>
-        <div class="coll-cov"><img src="${t.cover}" loading="lazy"></div>
-        <div class="media-entry-info">
-          <div class="media-entry-title">${esc(t.title||'Série #'+malId)}</div>
-          <div class="media-entry-sub">${esc(entry.name)}${entry.url?' · <a href="'+entry.url+'" target="_blank" style="color:var(--acc2)">'+entry.url.replace(/^https?:\/\//,'').slice(0,30)+'↗</a>':''}</div>
-        </div>
-        <button class="media-entry-del" onclick="removeOnlineEntry(${malId},${idx})">🗑</button>
-      </div>`).join('');
+    }).join('')+`</div>`:'';
+    const shown=cbzEntries.filter(e=>!cbzCats.some(c=>(c.seriesIds||[]).includes(e.malId)));
+    if(cbzEl) cbzEl.innerHTML=(cbzCats.length&&shown.length?`<div class="phys-cat-header" style="cursor:default"><div class="phys-cat-title"><span>📂 Sans catégorie</span><span class="phys-cat-count">${new Set(shown.map(e=>e.malId)).size} série${new Set(shown.map(e=>e.malId)).size>1?'s':''}</span></div></div>`:'')+shown.map(cbzEntryHtml).join('');
   }
 }
 
@@ -7003,8 +7016,98 @@ function addCbzEntry(malId){
 }
 function removeCbzEntry(malId, idx){
   S.collection[malId].cbz.splice(idx,1);
+  // Plus aucun fichier CBZ pour cette série : elle sort aussi des catégories CBZ
+  if(!S.collection[malId].cbz.length) (S.cbzCategories||[]).forEach(c=>{ c.seriesIds=(c.seriesIds||[]).filter(id=>id!=malId); });
   save();
   renderCollection();
+}
+
+// ─── COLLECTION : CATÉGORIES CBZ ───
+function openAddCbzCat(){
+  const name=prompt('Nom de la nouvelle catégorie CBZ (ex: Shonen, À lire, Tablette…) :');
+  if(!name||!name.trim()) return;
+  if(!S.cbzCategories) S.cbzCategories=[];
+  if(S.cbzCategories.find(c=>c.name===name.trim())){ toast('Catégorie déjà existante',''); return; }
+  S.cbzCategories.push({id:'cbzcat_'+Date.now(), name:name.trim(), seriesIds:[]});
+  save(); renderCollection();
+  toast('Catégorie "'+name.trim()+'" créée ✓','ok');
+}
+function deleteCbzCat(catId){
+  if(!confirm('Supprimer cette catégorie ? (tes séries CBZ ne sont pas supprimées)')) return;
+  S.cbzCategories=(S.cbzCategories||[]).filter(c=>c.id!==catId);
+  save(); renderCollection();
+  toast('Catégorie supprimée','ok');
+}
+function assignCbzToCategory(malId){
+  const cats=S.cbzCategories||[];
+  if(!cats.length){ toast('Crée d\'abord une catégorie CBZ',''); return; }
+  const title=getCollMeta(malId).title||('#'+malId);
+  const opts=cats.map((c,i)=>`${i+1}. ${c.name} ${(c.seriesIds||[]).includes(malId)?'✓':''}`).join('\n');
+  const inp=prompt(`Mettre "${title}" dans une catégorie :\n${opts}\nTape le numéro (0 pour retirer de toutes) :`);
+  if(inp===null) return;
+  const n=parseInt(inp);
+  if(isNaN(n)||n<0||n>cats.length) return;
+  cats.forEach(c=>{ c.seriesIds=(c.seriesIds||[]).filter(id=>id!=malId); });
+  if(n>=1) cats[n-1].seriesIds.push(malId);
+  save(); renderCollection();
+  toast(n===0?'Retirée de toutes les catégories':'Rangée dans "'+cats[n-1].name+'" ✓','ok');
+}
+let _cbzCatOpenId=null;
+function cbzSeriesIds(){
+  const out=[]; Object.keys(S.collection||{}).forEach(id=>{ if(((S.collection[id]||{}).cbz||[]).length) out.push(parseInt(id)); });
+  return out;
+}
+function openCbzCategory(catId){
+  const cat=(S.cbzCategories||[]).find(c=>c.id===catId);
+  if(!cat) return;
+  _cbzCatOpenId=catId;
+  document.getElementById('cbz-cat-view-name').textContent=cat.name;
+  renderCbzCatDetail();
+  openM('m-cbz-cat');
+}
+function renderCbzCatDetail(){
+  const cat=(S.cbzCategories||[]).find(c=>c.id===_cbzCatOpenId);
+  const grid=document.getElementById('cbz-cat-view-grid'), addEl=document.getElementById('cbz-cat-add-list');
+  if(!cat||!grid||!addEl) return;
+  const all=cbzSeriesIds();
+  const inCat=all.filter(id=>(cat.seriesIds||[]).includes(id));
+  document.getElementById('cbz-cat-view-count').textContent=inCat.length+' série(s)';
+  grid.innerHTML=inCat.length?inCat.map(malId=>{
+    const t=getCollMeta(malId), n=((S.collection[malId]||{}).cbz||[]).length;
+    return `<div class="cc">
+      <div class="cc-wrap">
+        <img class="cc-img" src="${t.cover||''}" loading="lazy">
+        <div class="cc-overlay"><div class="cc-ov-btns">
+          <div class="cc-ov-btn" onclick="event.stopPropagation();removeFromCbzCat(${malId})" title="Retirer de la catégorie" style="font-size:11px">✕</div>
+        </div></div>
+      </div>
+      <div class="cc-title">${esc(t.title||'Série #'+malId)}</div>
+      <div class="cc-meta">${n} fichier(s) CBZ</div>
+    </div>`;
+  }).join(''):'<p style="color:var(--t3);font-size:12px;grid-column:1/-1;padding:4px 0">Aucune œuvre pour l\'instant — ajoutes-en depuis la liste ci-dessous.</p>';
+  const others=all.filter(id=>!(cat.seriesIds||[]).includes(id));
+  addEl.innerHTML=others.length?others.map(malId=>{
+    const t=getCollMeta(malId);
+    const where=(S.cbzCategories||[]).find(c=>(c.seriesIds||[]).includes(malId));
+    return `<div class="scat-item-row" style="cursor:pointer" onclick="cbzCatAddWork(${malId})">
+      <img class="scat-item-cover" src="${t.cover||''}">
+      <div class="scat-item-title">${esc(t.title||'Série #'+malId)}${where?` <span style="color:var(--t3);font-size:10px">(dans « ${esc(where.name)} »)</span>`:''}</div>
+      <button style="background:var(--acc);color:#fff;border:none;border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;flex-shrink:0">＋</button>
+    </div>`;
+  }).join(''):'<p style="color:var(--t3);font-size:12px;padding:6px 0">Toutes tes séries CBZ sont déjà dans cette catégorie (ou tu n\'en as pas encore : ajoute-en avec « Ajouter une série CBZ »).</p>';
+}
+function cbzCatAddWork(malId){
+  const cat=(S.cbzCategories||[]).find(c=>c.id===_cbzCatOpenId);
+  if(!cat) return;
+  (S.cbzCategories||[]).forEach(c=>{ c.seriesIds=(c.seriesIds||[]).filter(id=>id!=malId); }); // une série = une seule catégorie
+  cat.seriesIds.push(malId);
+  save(); renderCbzCatDetail(); renderCollection();
+}
+function removeFromCbzCat(malId){
+  const cat=(S.cbzCategories||[]).find(c=>c.id===_cbzCatOpenId);
+  if(!cat) return;
+  cat.seriesIds=(cat.seriesIds||[]).filter(id=>id!=malId);
+  save(); renderCbzCatDetail(); renderCollection();
 }
 
 // ─── COLLECTION : EN LIGNE ───
@@ -9320,6 +9423,8 @@ function confirmCbzAdd(){
   if(!S.collection[malId]) S.collection[malId]={volumes:{},cbz:[],online:[]};
   if(!S.collection[malId].cbz) S.collection[malId].cbz=[];
   S.collection[malId].cbz.push({device,fromTome,toTome,volumes:{}});
+  const _catSel=(document.getElementById('cbz-cat-select')||{}).value;
+  if(_catSel){ (S.cbzCategories||[]).forEach(c=>{ c.seriesIds=(c.seriesIds||[]).filter(id=>id!=malId); }); const _c=(S.cbzCategories||[]).find(c=>c.id===_catSel); if(_c) _c.seriesIds.push(malId); }
   save();
   closeM('m-add-cbz');
   document.getElementById('cbz-device-input').value='';
@@ -11656,6 +11761,7 @@ async function loadFromFirebase(){
     if(remote.bannerSize!==undefined) S.bannerSize=remote.bannerSize;
     if(remote.bannerPos!==undefined) S.bannerPos=remote.bannerPos;
     if(remote.physCategories) S.physCategories=remote.physCategories;
+    if(remote.cbzCategories) S.cbzCategories=remote.cbzCategories;
     if(remote.suiviCategories) S.suiviCategories=remote.suiviCategories;
     if(remote.customCovers) S.customCovers=remote.customCovers;
     if(remote.tierImg!==undefined) S.tierImg=remote.tierImg;
@@ -11673,6 +11779,7 @@ async function loadFromFirebase(){
       customCovers:S.customCovers||{},bannerUrl:S.bannerUrl,
       bannerSize:S.bannerSize,bannerPos:S.bannerPos,
       physCategories:S.physCategories||[],
+      cbzCategories:S.cbzCategories||[],
       suiviCategories:S.suiviCategories||[],
       tierImg:S.tierImg||null,arcsImgs:S.arcsImgs||{},
       customTierLists:S.customTierLists||[],
@@ -11768,6 +11875,7 @@ function fbSave(immediate=true){
         tierImg:tierImgClean,
         arcsImgs:arcsImgsClean,
         physCategories:S.physCategories||[],
+        cbzCategories:S.cbzCategories||[],
         suiviCategories:S.suiviCategories||[],
         customTierLists:customTierListsClean,
         allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{},
@@ -11925,7 +12033,7 @@ const STEPS=[
   s:`<div style="width:80%">${['S','A','B'].map((r,i)=>`<div class="tu-in" style="display:flex;gap:8px;align-items:center;margin:5px 0;animation-delay:${i*.35}s"><b style="width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:${['#f87171','#fb923c','#fbbf24'][i]};color:#111">${r}</b><span style="flex:1;height:30px;border-radius:8px;background:rgba(255,255,255,.1);display:flex;align-items:center;padding:0 8px;gap:5px">${'<i style="width:18px;height:24px;border-radius:4px;background:linear-gradient(160deg,#ff7a6b,#312e81);display:inline-block"></i>'.repeat(3-i)}</span></div>`).join('')}</div>`},
  {t:'Catalogues Manga et Animé',p:'Explore des milliers d’œuvres, triées par popularité.',l:['Clique sur un ou plusieurs <b>genres</b> pour affiner (Action, Isekai, Seinen…).','Tape dans la barre de recherche pour chercher par titre, auteur ou studio.','Clique sur une couverture pour ouvrir la fiche et l’ajouter à ton suivi.'],
   s:`<div style="width:88%;text-align:center"><span class="tu-chip">Tous</span><span class="tu-chip" style="animation:tuLit 4s infinite">Action</span><span class="tu-chip">Isekai</span><span class="tu-chip" style="animation:tuLit 4s 1.4s infinite">Seinen</span><span class="tu-chip">Romance</span><div style="margin-top:12px">${cov('#38bdf8','#1e3a8a',1.2)}${cov('#f472b6','#9d174d',1.4)}${cov('#34d399','#064e3b',1.6)}${cov('#fbbf24','#78350f',1.8)}</div></div>`},
- {t:'Ma Collection physique',p:'Le coin des collectionneurs : suis les <b>tomes papier</b> que tu possèdes, édition par édition (données MangaCollec).',l:['Ouvre la fiche d’un manga → onglet <b>📚 Éditions physiques</b> → lie la série (cherche son titre français ou colle le lien MangaCollec).','Coche les <b>tomes que tu possèdes</b> : la série apparaît dans <b>Ma collection</b>, une étagère par édition, avec les tomes manquants.','Sous-onglets <b>📦 Coffrets</b> et <b>♥ Wishlist</b> pour les coffrets et ce que tu veux acheter.','Les <b>statistiques</b> de collection (nombre de tomes, valeur estimée) sont dans Stats.'],
+ {t:'Ma Collection physique',p:'Le coin des collectionneurs : suis les <b>tomes papier</b> que tu possèdes, édition par édition (données MangaCollec).',l:['Ouvre la fiche d’un manga → onglet <b>📚 Éditions physiques</b> → lie la série (cherche son titre français ou colle le lien MangaCollec).','Coche les <b>tomes que tu possèdes</b> : la série apparaît dans <b>Ma collection</b>, une étagère par édition, avec les tomes manquants.','Sous-onglets <b>📂 CBZ</b> (avec catégories) et <b>♥ Wishlist</b> pour ce que tu veux acheter.','Les <b>statistiques</b> de collection (nombre de tomes, valeur estimée) sont dans Stats.'],
   s:`<div style="display:flex;gap:6px;align-items:flex-end">${[1,2,3,4,5,6].map(n=>`<div style="width:34px;height:118px;border-radius:3px 8px 8px 3px;background:linear-gradient(160deg,#ff7a6b,#4c1d95);display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font-weight:900;animation:tuTick 5s ${n*.45}s infinite both;box-shadow:0 8px 18px rgba(0,0,0,.4)">${n}</div>`).join('')}</div>`},
  {t:'Calendrier des sorties',p:'Toutes les sorties de <b>tomes papier</b> du mois, avec de gros en-têtes de jour pendant que tu fais défiler.',l:['Choisis le mois avec le sélecteur, puis fais simplement défiler.','Touche le ♥ d’un tome pour l’ajouter à ta wishlist.','Les sorties des séries de ta collection sont aussi rappelées dans Ma collection.'],
   s:`<div style="width:80%">${['Lun. 3','Mer. 5','Ven. 14'].map((d,i)=>`<div class="tu-in" style="animation-delay:${i*.5}s;margin:5px 0"><div style="font-size:11px;font-weight:800;color:#ff7a6b">${d} novembre</div><div style="display:flex;gap:6px;margin-top:3px"><i style="width:30px;height:42px;border-radius:5px;background:linear-gradient(160deg,#f472b6,#7c3aed);display:inline-block"></i><i style="width:30px;height:42px;border-radius:5px;background:linear-gradient(160deg,#38bdf8,#312e81);display:inline-block"></i></div></div>`).join('')}</div>`},
