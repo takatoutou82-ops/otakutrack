@@ -1815,6 +1815,13 @@ body::after{
   <div class="modal" style="max-width:580px;width:100%;max-height:90vh;overflow-y:auto">
     <div class="modal-title">📥 Export MangaCollec <span class="modal-close" onclick="closeM('m-mc-export')">✕</span></div>
     <div id="mc-export-status" style="font-size:12.5px;line-height:1.6;margin-bottom:12px"></div>
+    <div style="background:var(--bg3);border-radius:10px;padding:10px 12px;margin-bottom:14px">
+      <div style="font-size:12.5px;font-weight:700;margin-bottom:4px">🔗 Lier mes mangas à MangaCollec</div>
+      <div style="font-size:11.5px;color:var(--t3);line-height:1.5;margin-bottom:8px">Cherche automatiquement, pour tout ton suivi et ta collection, la série correspondante sur MangaCollec (titre exact, ou titre français lu sur MyAnimeList). Les séries liées sont ensuite incluses dans l'export. Ça peut prendre quelques minutes ; tu peux relancer ou arrêter quand tu veux, ce qui est déjà lié est gardé.</div>
+      <button class="btn btn-primary btn-sm" id="mc-autolink-btn" onclick="mcAutoLink()">🔗 Lier automatiquement</button>
+      <button class="btn btn-ghost btn-sm" onclick="mcAutoLink(true)" title="Refait aussi la recherche pour les œuvres déjà classées « non disponibles en français »">Tout revérifier</button>
+      <div id="mc-autolink-status" style="font-size:12px;margin-top:8px;line-height:1.6"></div>
+    </div>
     <ol style="font-size:12.5px;line-height:1.75;padding-left:18px;color:var(--t2);margin:0">
       <li>Clique sur <b>« Copier le script »</b> ci-dessous.</li>
       <li>Ouvre <a href="https://www.mangacollec.com" target="_blank" style="color:var(--acc2)">mangacollec.com</a> (connecté à ton compte), puis <b>F12</b> → onglet <b>Console</b>.</li>
@@ -11430,6 +11437,65 @@ async function mcExporterFn(IDS){
     window.fetch=realFetch;
   }
 }
+
+// ─── Liaison automatique : suivi + collection (manga) → séries MangaCollec ───
+// 1) titre exact et unique dans le catalogue (sans réseau) ; 2) sinon titres lus sur MyAnimeList (dont le titre français),
+// via la file Jikan du site (limite de débit respectée). Aucun doute = on ne lie pas (à faire à la main sur la fiche).
+let _mcAL={running:false,cancel:false};
+async function mcAutoLink(recheck){
+  const out=document.getElementById('mc-autolink-status'), btn=document.getElementById('mc-autolink-btn');
+  if(_mcAL.running){ _mcAL.cancel=true; if(btn) btn.textContent='Arrêt en cours…'; return; }
+  _mcAL={running:true,cancel:false};
+  const say=h=>{ if(out) out.innerHTML=h; };
+  if(btn) btn.textContent='⏹ Arrêter';
+  const st={linked:0,noFr:0,skipped:0,review:[]};
+  const nameOf=id=>((S.tracking||{})[id]||getCollMeta(id)||{}).title||('#'+id);
+  try{
+    say('Chargement du catalogue MangaCollec…');
+    const list=await mcGetIndex();
+    if(!S.mcMap) S.mcMap={}; if(!S.mcNoFr) S.mcNoFr={};
+    const ids=new Set();
+    Object.values(S.tracking||{}).forEach(t=>{ if(t&&t.type==='manga'&&t.mal_id) ids.add(+t.mal_id); });
+    Object.keys(S.collection||{}).forEach(k=>{ if(+k) ids.add(+k); });
+    const MONTH=30*86400000, now=Date.now();
+    const todo=[...ids].filter(id=>!S.mcMap[id] && (recheck || !S.mcNoFr[id] || now-S.mcNoFr[id]>MONTH));
+    if(!todo.length){ say('✅ Tout est déjà lié ('+Object.keys(S.mcMap).length+' séries).'); return; }
+    // Étape 1 : titre exact et unique, sans réseau
+    const rest=[];
+    for(const id of todo){
+      const c=mcCandidates(list,[nameOf(id)]).filter(x=>x.sc>=100);
+      if(c.length===1){ S.mcMap[id]=c[0].id; delete S.mcNoFr[id]; st.linked++; } else rest.push(id);
+    }
+    save();
+    // Étape 2 : titres MyAnimeList (dont le français), un par un
+    let i=0;
+    for(const id of rest){
+      if(_mcAL.cancel) break;
+      i++;
+      say(`Recherche des titres français… <b>${i}</b> / ${rest.length} <span style="color:var(--t3)">(${esc(nameOf(id))})</span><br><span style="color:var(--t3)">${st.linked} liée(s) pour l'instant</span>`);
+      let w=null;
+      try{ const d=await jikan('/manga/'+id); w=d&&d.data; }catch(e){ w=null; }
+      if(!w){ st.skipped++; continue; }
+      const cands=mcCandidates(list,mcWorkTitles(w));
+      const ex=cands.filter(x=>x.sc>=100);
+      if(ex.length===1){ S.mcMap[id]=ex[0].id; delete S.mcNoFr[id]; st.linked++; }
+      else if(ex.length>1||cands.some(x=>x.sc>=60)) st.review.push(nameOf(id));
+      else { S.mcNoFr[id]=Date.now(); st.noFr++; }
+      if(i%8===0) save();
+    }
+    save();
+    const stopped=_mcAL.cancel;
+    say(`${stopped?'⏹ Arrêté. ':'✅ Terminé. '}<b>${st.linked}</b> série(s) liée(s) · ${st.noFr} sans édition française trouvée · ${st.review.length} à vérifier à la main${st.skipped?` · ${st.skipped} non lue(s) (réessaie)`:''}.`
+      +(st.review.length?`<div style="color:var(--t3);margin-top:4px">À vérifier (ouvre leur fiche → Éditions physiques) : ${st.review.slice(0,12).map(esc).join(', ')}${st.review.length>12?'…':''}</div>`:'')
+      +(st.linked?`<div style="margin-top:6px;color:#fbbf24">👉 Relance maintenant l'export (étapes ci-dessous) pour récupérer les éditions de ces séries.</div>`:''));
+    mcExportStatus(false);
+  }catch(e){
+    say('❌ '+esc(e.message||String(e)));
+  }finally{
+    _mcAL.running=false; if(btn) btn.textContent='🔗 Lier automatiquement';
+  }
+}
+
 function mcExportScript(){
   const ids=[...new Set(Object.values(S.mcMap||{}))];
   return '('+mcExporterFn.toString()+')('+JSON.stringify(ids)+');';
