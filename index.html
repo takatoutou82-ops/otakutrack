@@ -5784,7 +5784,7 @@ async function mcGetSeries(id,force){
     const cs=mcCompactSeries(d,id);
     if(cs.eds.length||cs.vols.length){ await mcKvSet(key,cs); _mcMem[id]=cs; return cs; }
     throw new Error('réponse vide');
-  }catch(e){ if(c) return c; throw e; }
+  }catch(e){ if(c){ const o=Object.assign({},c,{_stale:1}); _mcMem[id]=o; return o; } throw e; }   // ancien cache de cet appareil : on le signale
 }
 async function mcGetIndex(){
   await mcLoadBundle();
@@ -5842,6 +5842,7 @@ async function mcRenderEditions(force){
   catch(e){ if(!S.currentWork||S.currentWork.mal_id!==w.mal_id) return; box.innerHTML='<div class="mc-msg">'+mcErrMsg(e)+'<br><button class="btn btn-ghost btn-sm" onclick="mcRenderEditions(true)" style="margin-top:8px">↻ Réessayer</button> <button class="btn btn-ghost btn-sm" onclick="mcUnlink()" style="margin-top:8px">Dissocier</button></div>'; return; }
   if(!S.currentWork||S.currentWork.mal_id!==w.mal_id) return;
   mcDrawSeries(ser);
+  if(ser._stale) box.insertAdjacentHTML('afterbegin','<div class="mc-msg" style="margin-bottom:10px">⚠️ <b>Données anciennes</b> gardées sur cet appareil : cette série n\'est pas dans ton dernier export MangaCollec. <button class="btn btn-ghost btn-sm" onclick="mcExportOpen()">📥 Mettre à jour l\'export</button></div>');
 }
 function mcSeriesLink(sid){ return 'https://www.mangacollec.com/series/'+sid; }
 function mcWishSet(k,arr){ if(!S.mcWish) S.mcWish={}; if(S.mcWish[k]) delete S.mcWish[k]; else S.mcWish[k]=arr; save(); }
