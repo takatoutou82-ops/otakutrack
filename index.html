@@ -497,6 +497,23 @@ body::after{
 .mc-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px}
 .mc-sm{font-size:11px;color:var(--t3);margin-top:2px}.mc-btns{display:flex;gap:6px;flex-wrap:wrap}
 .mc-msg{background:var(--bg3);border-radius:8px;padding:12px;font-size:13px;color:var(--t2)}
+.wcat{border:1px solid var(--border);border-radius:14px;background:var(--surface);margin-bottom:14px;overflow:hidden}
+.wcat-head{display:flex;align-items:center;gap:12px;padding:16px 18px;cursor:pointer;user-select:none;flex-wrap:wrap}
+.wcat-head:hover{background:var(--bg3)}
+.wcat-chev{font-size:16px;color:var(--acc);width:16px;flex-shrink:0}
+.wcat-name{font-size:22px;font-weight:800;letter-spacing:-.01em;flex:1;min-width:120px}
+.wcat-count{font-size:12px;color:var(--t3);font-weight:700}
+.wcat-act{display:flex;gap:4px}.wcat-act button{background:transparent;border:0;color:var(--t3);cursor:pointer;font-size:14px;padding:4px 6px;border-radius:6px}.wcat-act button:hover{background:var(--bg2);color:var(--t1,#fff)}
+.wcat-body{padding:6px 18px 18px;border-top:1px solid var(--border)}
+.wcard{position:relative}
+.wprio{position:absolute;top:5px;left:5px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:6px;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;z-index:2}
+.wprio.p1{background:#ff4438}.wprio.p2{background:#fb923c}.wprio.p3{background:#38bdf8;color:#04121c}
+.wprio.inl{position:static;display:inline-flex;height:20px;font-size:11px}
+.wctl{display:flex;align-items:center;gap:3px;margin-top:6px}
+.wctl i{font-style:normal;font-size:10px;color:var(--t3);margin-right:2px}
+.wctl button{flex:1;background:var(--bg3);border:1px solid var(--border);color:var(--t2);border-radius:5px;font-size:11px;font-weight:700;padding:2px 0;cursor:pointer}
+.wctl button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.wsel{width:100%;margin-top:4px;font-size:10.5px;background:var(--bg3);color:var(--t2);border:1px solid var(--border);border-radius:6px;padding:3px}
 .mc-sub{font-size:11px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 6px}
 .mc-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .mc-chip{background:var(--bg3);border:1px solid var(--border);color:var(--t2);border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer}
@@ -2582,7 +2599,12 @@ body::after{
       </div>
     </div>
 
-    <div id="ct-wish" style="display:none"><div id="mc-wish-list"></div></div>
+    <div id="ct-wish" style="display:none">
+      <div class="library-header">
+        <button class="library-add-btn" onclick="wishAddCat()" style="border-color:var(--acc3);color:var(--acc2)">📂 Nouvelle catégorie</button>
+      </div>
+      <div id="mc-wish-list"></div>
+    </div>
 
     <!-- CBZ -->
     <div id="ct-cbz" style="display:none">
@@ -2791,7 +2813,7 @@ function save(){
       suiviCategories:S.suiviCategories||[],
       tierImg:S.tierImg||null,arcsImgs:S.arcsImgs||{},
       customTierLists:S.customTierLists||[],
-      allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{}
+      allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},mcBoxes:S.mcBoxes||{}
     }));
     localStorage.setItem('ot_last_update',String(Date.now()));
   }catch(e){}
@@ -2826,6 +2848,8 @@ function load(){
     if(d.mcReview) S.mcReview=d.mcReview;
     if(d.mcOwned) S.mcOwned=d.mcOwned;
     if(d.mcWish) S.mcWish=d.mcWish;
+    if(d.wishCats) S.wishCats=d.wishCats;
+    if(d.wishMeta) S.wishMeta=d.wishMeta;
     if(d.mcBoxes) S.mcBoxes=d.mcBoxes;
     if(d.bannerUrl){
       S.bannerUrl=d.bannerUrl;
@@ -4420,7 +4444,7 @@ function buildBackupObject(){
     physCategories:S.physCategories||[],
     cbzCategories:S.cbzCategories||[], suiviCategories:S.suiviCategories||[],
     tierImg:S.tierImg||null, arcsImgs:S.arcsImgs||{}, customTierLists:S.customTierLists||[],
-    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{}
+    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},mcBoxes:S.mcBoxes||{}
   };
 }
 function autobkSupported(){ return typeof window.showDirectoryPicker==='function'; }
@@ -4530,7 +4554,7 @@ function exportFullBackup(){
     physCategories:S.physCategories||[],
     cbzCategories:S.cbzCategories||[], suiviCategories:S.suiviCategories||[],
     tierImg:S.tierImg||null, arcsImgs:S.arcsImgs||{}, customTierLists:S.customTierLists||[],
-    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{}
+    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},mcBoxes:S.mcBoxes||{}
   };
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);
@@ -4593,7 +4617,7 @@ function handleImportBackup(input){
         S.tierImg=data.tierImg||null;
         S.arcsImgs=data.arcsImgs||{};
         S.customTierLists=data.customTierLists||[];
-        S.allTags=data.allTags||[]; S.tagCats=data.tagCats||[]; S.mcMap=data.mcMap||S.mcMap||{}; S.mcNoFr=data.mcNoFr||S.mcNoFr||{}; S.mcReview=data.mcReview||S.mcReview||{}; S.mcOwned=data.mcOwned||S.mcOwned||{}; S.mcWish=data.mcWish||S.mcWish||{}; S.mcBoxes=data.mcBoxes||S.mcBoxes||{};
+        S.allTags=data.allTags||[]; S.tagCats=data.tagCats||[]; S.mcMap=data.mcMap||S.mcMap||{}; S.mcNoFr=data.mcNoFr||S.mcNoFr||{}; S.mcReview=data.mcReview||S.mcReview||{}; S.mcOwned=data.mcOwned||S.mcOwned||{}; S.mcWish=data.mcWish||S.mcWish||{}; S.wishCats=data.wishCats||S.wishCats||[]; S.wishMeta=data.wishMeta||S.wishMeta||{}; S.mcBoxes=data.mcBoxes||S.mcBoxes||{};
         save();
         toast('Sauvegarde importée avec succès ✓ Rechargement…','ok');
         setTimeout(()=>location.reload(), 1000);
@@ -5863,7 +5887,7 @@ async function mcRenderEditions(force){
   if(ser._stale) box.insertAdjacentHTML('afterbegin','<div class="mc-msg" style="margin-bottom:10px">⚠️ <b>Données anciennes</b> gardées sur cet appareil : cette série n\'est pas dans ton dernier export MangaCollec. <button class="btn btn-ghost btn-sm" onclick="mcExportOpen()">📥 Mettre à jour l\'export</button></div>');
 }
 function mcSeriesLink(sid){ return 'https://www.mangacollec.com/series/'+sid; }
-function mcWishSet(k,arr){ if(!S.mcWish) S.mcWish={}; if(S.mcWish[k]) delete S.mcWish[k]; else S.mcWish[k]=arr; save(); }
+function mcWishSet(k,arr){ if(!S.mcWish) S.mcWish={}; if(S.mcWish[k]){ delete S.mcWish[k]; if(S.wishMeta) delete S.wishMeta[k]; } else S.mcWish[k]=arr; save(); }
 function mcWishV(sid,eid,n){
   const ser=_mcMem[sid]; if(!ser) return; const v=ser.vols.find(x=>x[0]===eid&&x[1]===n); if(!v) return;
   const e=ser.eds.find(x=>x.id===eid)||{}; const def=mcDefEd(ser)===eid;
@@ -6102,13 +6126,73 @@ function mcRenderBoxesWish(){
     bl.innerHTML=all.length?`<div class="mc-sub" style="margin-top:0">${all.length} coffret${all.length>1?'s':''} possédé${all.length>1?'s':''}</div><div class="mc-wl">${all.map(x=>card(x.k,x.t,x.img,x.d,`mcToggleBoxFromColl('${x.sid}','${x.k.replace(/'/g,"\\'")}')`,mcSeriesLink(x.sid))).join('')}</div>`:'<div class="empty"><div class="empty-icon">📦</div><div class="empty-title">Aucun coffret</div><div class="empty-sub">Dans la fiche d\'un manga → 📚 Éditions physiques → 📦 Coffrets, touche un coffret pour l\'ajouter ici (séparé de tes tomes).</div></div>';
   }
   if(wl){
-    const all=Object.entries(S.mcWish||{}).map(([k,a])=>({k,t:a[0],d:a[1]||'',img:a[2],l:a[3]})); all.sort((a,b)=>(a.d||'9').localeCompare(b.d||'9'));
-    const fut=all.filter(x=>x.d>today), now=all.filter(x=>!(x.d>today));
-    const sec=(h,arr)=>arr.length?`<div class="mc-sub">${h} (${arr.length})</div><div class="mc-wl">${arr.map(x=>card(x.k,x.t,x.img,x.d,`mcWishRemove('${x.k.replace(/'/g,"\\'")}')`,x.l)).join('')}</div>`:'';
-    wl.innerHTML=all.length?sec('🛒 Disponibles — à acheter',now)+sec('📅 À venir',fut):'<div class="empty"><div class="empty-icon">♥</div><div class="empty-title">Wishlist vide</div><div class="empty-sub">Touche le ♥ sur un tome ou un coffret (fiche d\'un manga → Éditions physiques, ou Calendrier manga).</div></div>';
+    const cats=S.wishCats||[], meta=S.wishMeta||{}, open=wishOpenState();
+    const all=Object.entries(S.mcWish||{}).map(([k,a])=>({k,t:a[0],d:a[1]||'',img:a[2],l:a[3]}));
+    const rank=x=>((meta[x.k]||{}).prio)||4;      // 1, 2, 3, puis « sans priorité » tout en bas
+    const sortIt=arr=>arr.sort((a,b)=>rank(a)-rank(b)||(a.d||'9').localeCompare(b.d||'9')||String(a.t).localeCompare(String(b.t),'fr'));
+    const catOf=x=>{ const c=(meta[x.k]||{}).cat; return cats.some(cc=>cc.id===c)?c:''; };
+    const cardW=x=>{
+      const m=meta[x.k]||{}, p=m.prio||0;
+      return `<div class="wcard" data-k="${esc(x.k)}"><div class="mc-cv" style="aspect-ratio:2/3;cursor:${x.l?'pointer':'default'}" ${x.l?`onclick="window.open('${esc(x.l)}','_blank')"`:''}>${x.img?`<img loading="lazy" referrerpolicy="no-referrer" src="${esc(x.img)}" alt="" onerror="this.style.display='none'">`:'<span>?</span>'}${x.d&&x.d>today?'<b class="mc-up">À venir</b>':''}${p?`<span class="wprio p${p}">${p}</span>`:''}</div>
+        <button class="rm" onclick="wishRemoveEl(this)" title="Retirer">✕</button>
+        <div class="mc-n" style="font-size:11px;line-height:1.25">${esc(x.t)}</div><div class="mc-d">${esc(mcFmtDate(x.d))}</div>
+        <div class="wctl"><i>Prio</i>${[1,2,3].map(n=>`<button class="${p===n?'on':''}" onclick="wishPrioEl(this,${n})" title="Priorité ${n}">${n}</button>`).join('')}<button class="${p?'':'on'}" onclick="wishPrioEl(this,0)" title="Sans priorité">–</button></div>
+        <select class="wsel" onchange="wishCatEl(this)"><option value="">Sans catégorie</option>${cats.map(c=>`<option value="${c.id}" ${m.cat===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>`;
+    };
+    const section=(id,name,items,editable)=>{
+      const isOpen=(id in open)?!!open[id]:(id==='none'&&!cats.length);
+      const p1=items.filter(x=>rank(x)===1).length;
+      return `<div class="wcat"><div class="wcat-head" onclick="wishToggleCat('${id}')"><span class="wcat-chev">${isOpen?'▾':'▸'}</span><span class="wcat-name">${esc(name)}</span>${p1?`<span class="wprio inl p1" title="Titres en priorité 1">${p1} × prio 1</span>`:''}<span class="wcat-count">${items.length} titre${items.length>1?'s':''}</span>${editable?`<span class="wcat-act"><button onclick="event.stopPropagation();wishRenameCat('${id}')" title="Renommer">✏️</button><button onclick="event.stopPropagation();wishDeleteCat('${id}')" title="Supprimer la catégorie">🗑</button></span>`:''}</div>
+        ${isOpen?`<div class="wcat-body">${items.length?`<div class="mc-wl" style="margin-top:12px">${items.map(cardW).join('')}</div>`:'<div style="color:var(--t3);font-size:12.5px;padding:14px 0">Aucun titre. Choisis cette catégorie dans le menu sous un titre de ta wishlist.</div>'}</div>`:''}</div>`;
+    };
+    const none=sortIt(all.filter(x=>!catOf(x)));
+    let html=cats.map(c=>section(c.id,c.name,sortIt(all.filter(x=>catOf(x)===c.id)),true)).join('');
+    if(none.length||!cats.length) html+=section('none',cats.length?'Sans catégorie':'Ma wishlist',none,false);
+    wl.innerHTML=all.length||cats.length?html:'<div class="empty"><div class="empty-icon">♥</div><div class="empty-title">Wishlist vide</div><div class="empty-sub">Touche le ♥ sur un tome ou un coffret (fiche d\'un manga → Éditions physiques, ou Calendrier manga).</div></div>';
   }
 }
-function mcWishRemove(k){ if(S.mcWish) delete S.mcWish[k]; save(); mcRenderBoxesWish(); }
+// ─── WISHLIST : catégories + priorités (1 = la plus haute, puis 2, 3, puis sans priorité) ───
+function wishOpenState(){ try{ return JSON.parse(localStorage.getItem('ot_wishopen')||'{}')||{}; }catch(e){ return {}; } }
+function wishToggleCat(id){
+  const o=wishOpenState(), cats=S.wishCats||[];
+  const cur=(id in o)?!!o[id]:(id==='none'&&!cats.length);
+  o[id]=!cur; try{ localStorage.setItem('ot_wishopen',JSON.stringify(o)); }catch(e){}
+  mcRenderBoxesWish();
+}
+function wishKeyOf(el){ const c=el.closest('[data-k]'); return c?c.getAttribute('data-k'):null; }
+function wishMetaSet(k,patch){
+  if(!S.wishMeta) S.wishMeta={};
+  const m=Object.assign({},S.wishMeta[k]||{},patch);
+  if(!m.prio) delete m.prio; if(!m.cat) delete m.cat;
+  if(Object.keys(m).length) S.wishMeta[k]=m; else delete S.wishMeta[k];
+  save(); mcRenderBoxesWish();
+}
+function wishPrioEl(el,n){ const k=wishKeyOf(el); if(k===null) return; const cur=((S.wishMeta||{})[k]||{}).prio||0; wishMetaSet(k,{prio:(cur===n?0:n)}); }
+function wishCatEl(el){ const k=wishKeyOf(el); if(k===null) return; wishMetaSet(k,{cat:el.value||''}); }
+function wishRemoveEl(el){ const k=wishKeyOf(el); if(k!==null) mcWishRemove(k); }
+function wishAddCat(){
+  const name=prompt('Nom de la nouvelle catégorie de wishlist (ex. One Piece, Coffrets, Cadeaux…) :');
+  if(!name||!name.trim()) return;
+  if(!S.wishCats) S.wishCats=[];
+  if(S.wishCats.some(c=>c.name===name.trim())){ toast('Catégorie déjà existante',''); return; }
+  const id='wc_'+Date.now();
+  S.wishCats.push({id,name:name.trim()});
+  const o=wishOpenState(); o[id]=true; try{ localStorage.setItem('ot_wishopen',JSON.stringify(o)); }catch(e){}
+  save(); mcRenderBoxesWish(); toast('Catégorie « '+name.trim()+' » créée ✓','ok');
+}
+function wishRenameCat(id){
+  const c=(S.wishCats||[]).find(x=>x.id===id); if(!c) return;
+  const name=prompt('Nouveau nom de la catégorie :',c.name); if(!name||!name.trim()) return;
+  c.name=name.trim(); save(); mcRenderBoxesWish();
+}
+function wishDeleteCat(id){
+  const c=(S.wishCats||[]).find(x=>x.id===id); if(!c) return;
+  if(!confirm('Supprimer la catégorie « '+c.name+' » ? Ses titres restent dans ta wishlist, sans catégorie.')) return;
+  S.wishCats=S.wishCats.filter(x=>x.id!==id);
+  Object.keys(S.wishMeta||{}).forEach(k=>{ if(S.wishMeta[k].cat===id){ delete S.wishMeta[k].cat; if(!Object.keys(S.wishMeta[k]).length) delete S.wishMeta[k]; } });
+  save(); mcRenderBoxesWish();
+}
+function mcWishRemove(k){ if(S.mcWish) delete S.mcWish[k]; if(S.wishMeta) delete S.wishMeta[k]; save(); mcRenderBoxesWish(); }
 function mcToggleBoxFromColl(sid,key){ if(!confirm('Retirer ce coffret de ta collection ?')) return; if(S.mcBoxes&&S.mcBoxes[sid]){ delete S.mcBoxes[sid][key]; if(!Object.keys(S.mcBoxes[sid]).length) delete S.mcBoxes[sid]; } save(); mcRenderBoxesWish(); }
 // ── Statistiques de collection + valeur estimée ──
 function mcCollPrices(){ const pr=(S.profile&&S.profile.collPrices)||{}; return {tome:pr.tome>0?pr.tome:7.5, box:pr.box>0?pr.box:45}; }
@@ -6574,7 +6658,7 @@ function computeFirebaseDocSize(){
     cbzCategories:S.cbzCategories||[],
     suiviCategories:S.suiviCategories||[],
     customTierLists:customTierListsClean,
-    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{},
+    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},mcBoxes:S.mcBoxes||{},
     _updatedAt:Date.now()
   };
 
@@ -12075,6 +12159,8 @@ async function loadFromFirebase(){
     if(remote.mcReview) S.mcReview=remote.mcReview;
     if(remote.mcOwned) S.mcOwned=remote.mcOwned;
     if(remote.mcWish) S.mcWish=remote.mcWish;
+    if(remote.wishCats) S.wishCats=remote.wishCats;
+    if(remote.wishMeta) S.wishMeta=remote.wishMeta;
     if(remote.mcBoxes) S.mcBoxes=remote.mcBoxes;
     try{ localStorage.setItem('ot_v3',JSON.stringify({
       tracking:S.tracking,lists:S.lists,collection:S.collection,
@@ -12086,7 +12172,7 @@ async function loadFromFirebase(){
       suiviCategories:S.suiviCategories||[],
       tierImg:S.tierImg||null,arcsImgs:S.arcsImgs||{},
       customTierLists:S.customTierLists||[],
-      allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{}
+      allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},mcBoxes:S.mcBoxes||{}
     })); }catch(e){}
     renderCustomTops();
     renderTierList();
@@ -12181,7 +12267,7 @@ function fbSave(immediate=true){
         cbzCategories:S.cbzCategories||[],
         suiviCategories:S.suiviCategories||[],
         customTierLists:customTierListsClean,
-        allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{},
+        allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},mcBoxes:S.mcBoxes||{},
         _updatedAt:Date.now()
       });
     }catch(e){ console.error('Firebase save error',e); }
