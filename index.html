@@ -2463,6 +2463,21 @@ body::after{
       </div>
     </div>
 
+    <!-- Export MangaCollec : état + listes -->
+    <div style="margin-top:32px">
+      <div class="sh"><h2 class="sh-title">Export MangaCollec</h2></div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px">
+        <div id="mc-stats-export-status" style="font-size:12.5px;line-height:1.6;margin-bottom:12px"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+          <button class="btn btn-primary btn-sm" onclick="mcExportOpen()">📥 Mettre à jour l'export</button>
+          <button class="btn btn-ghost btn-sm" onclick="mcAutoLink()">🔗 Lier mes mangas</button>
+          <button class="btn btn-ghost btn-sm" onclick="mcExportStatus(true)">↻ Revérifier le fichier</button>
+        </div>
+        <div id="mc-stats-autolink" style="font-size:12px;line-height:1.6;margin-bottom:12px"></div>
+        <div id="mc-stats-export-lists"></div>
+      </div>
+    </div>
+
     <!-- Stockage Firebase (indicateur en lecture seule, ne modifie jamais rien) -->
     <div style="margin-top:32px">
       <div class="sh"><h2 class="sh-title">Stockage Firebase</h2></div>
@@ -6483,6 +6498,7 @@ function renderStats(){
 
   mcRenderStatsColl();
   autobkRender();
+  mcExportStatus(false);
 
   // ── Stockage Firebase (lecture seule) ──
   renderFbStorageIndicator();
@@ -11449,9 +11465,10 @@ async function mcExporterFn(IDS){
 let _mcAL={running:false,cancel:false};
 async function mcAutoLink(recheck){
   const out=document.getElementById('mc-autolink-status'), btn=document.getElementById('mc-autolink-btn');
+  const outs=[out,document.getElementById('mc-stats-autolink')].filter(Boolean);
   if(_mcAL.running){ _mcAL.cancel=true; if(btn) btn.textContent='Arrêt en cours…'; return; }
   _mcAL={running:true,cancel:false};
-  const say=h=>{ if(out) out.innerHTML=h; };
+  const say=h=>{ outs.forEach(o=>{ o.innerHTML=h; }); };
   if(btn) btn.textContent='⏹ Arrêter';
   const st={linked:0,noFr:0,skipped:0,review:[]};
   const nameOf=id=>((S.tracking||{})[id]||getCollMeta(id)||{}).title||('#'+id);
@@ -11504,7 +11521,7 @@ async function mcAutoLink(recheck){
 
 // Listes : séries de l'export, en attente, sans édition française, à vérifier
 function mcExportLists(b){
-  const el=document.getElementById('mc-export-lists'); if(!el) return;
+  const els=['mc-export-lists','mc-stats-export-lists'].map(i=>document.getElementById(i)).filter(Boolean); if(!els.length) return;
   const nameOf=id=>((S.tracking||{})[id]||getCollMeta(id)||{}).title||('#'+id);
   const idx={}; ((b&&b.series_index&&b.series_index.series)||[]).forEach(x=>{ idx[x.id]=x.title; });
   const inB=(b&&b.series)||{};
@@ -11514,11 +11531,12 @@ function mcExportLists(b){
   const review=Object.keys(S.mcReview||{}).map(Number).filter(id=>!(S.mcMap||{})[id]);
   const btns=id=>`<button class="btn btn-ghost btn-sm" style="padding:1px 7px;font-size:11px" onclick="mcOpenFromList(${id})">Fiche</button> <button class="btn btn-ghost btn-sm" style="padding:1px 7px;font-size:11px" onclick="mcQuickLink(${id})">Lier à la main…</button>`;
   const sec=(title,n,body,open)=>`<details ${open?'open':''} style="margin-bottom:8px"><summary style="cursor:pointer;font-size:12.5px;font-weight:700">${title} <span style="color:var(--t3);font-weight:400">(${n})</span></summary><div style="max-height:200px;overflow-y:auto;margin-top:6px;font-size:12px;line-height:1.8">${body||'<span style="color:var(--t3)">Aucune.</span>'}</div></details>`;
-  el.innerHTML=
+  const html=
     sec('📚 Séries dans l\'export',rows.length,rows.map(r=>`<div>${esc(r.t)} <span style="color:var(--t3)">· ${r.e} édition(s), ${r.v} tome(s)</span></div>`).join(''))+
     sec('⏳ Liées, en attente de la prochaine mise à jour',pending.length,pending.map(id=>`<div>${esc(nameOf(id))}</div>`).join(''),pending.length>0)+
     sec('🇫🇷 Sans édition française trouvée',noFr.length,noFr.map(id=>`<div>${esc(nameOf(id))} ${btns(id)}</div>`).join(''),noFr.length>0)+
     sec('🔎 À vérifier à la main',review.length,review.map(id=>`<div>${esc(nameOf(id))} ${btns(id)}</div>`).join(''),review.length>0);
+  els.forEach(e=>{ e.innerHTML=html; });
 }
 function mcOpenFromList(id){ closeM('m-mc-export'); openWork(id,'manga'); }
 // Liaison à la main avec un titre français saisi
@@ -11550,18 +11568,19 @@ async function mcExportCopy(){
   catch(e){ prompt('Copie ce script (Ctrl+C) :',txt); }
 }
 async function mcExportStatus(force){
-  const el=document.getElementById('mc-export-status'); if(!el) return;
-  el.innerHTML='<div style="color:var(--t3)">Vérification du fichier d\'export…</div>';
+  const els=['mc-export-status','mc-stats-export-status'].map(i=>document.getElementById(i)).filter(Boolean); if(!els.length) return;
+  const put=h=>els.forEach(e=>{ e.innerHTML=h; });
+  put('<div style="color:var(--t3)">Vérification du fichier d\'export…</div>');
   const b=await mcLoadBundle(force);
   const mine=[...new Set(Object.values(S.mcMap||{}))];
-  if(!b){ el.innerHTML='<div class="mc-msg">❌ Aucun export trouvé (<code>data/mangacollec.json</code>). Fais l\'export ci-dessous.</div>'; mcExportLists(null); return; }
+  if(!b){ put('<div class="mc-msg">❌ Aucun export trouvé (<code>data/mangacollec.json</code>). Fais l\'export avec l\'extension.</div>'); mcExportLists(null); return; }
   const days=Math.floor((Date.now()-Date.parse(b.exported_at))/86400000);
   const miss=mine.filter(id=>!(b.series||{})[id]).length;
-  el.innerHTML=`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
+  put(`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
     ✅ Export du <b>${new Date(b.exported_at).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short'})}</b> ${days>=7?`<span style="color:#fbbf24">(il y a ${days} jours : à relancer)</span>`:`(il y a ${days} j)`}<br>
     <span style="color:var(--t3)">${Object.keys(b.planning||{}).length} mois de planning · ${Object.keys(b.series||{}).length} séries avec éditions · ${((b.series_index||{}).series||[]).length} séries au catalogue</span>
     ${miss?`<br><span style="color:#fbbf24">${miss} de tes séries liées ne sont pas encore dans l'export : relance-le.</span>`:''}
-  </div>`;
+  </div>`);
   mcExportLists(b);
 }
 function mcExportOpen(){ const bn=document.getElementById('mc-export-banner'); if(bn) bn.remove(); openM('m-mc-export'); mcExportStatus(false); }
