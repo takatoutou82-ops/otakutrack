@@ -1822,6 +1822,7 @@ body::after{
       <button class="btn btn-ghost btn-sm" onclick="mcAutoLink(true)" title="Refait aussi la recherche pour les œuvres déjà classées « non disponibles en français »">Tout revérifier</button>
       <div id="mc-autolink-status" style="font-size:12px;margin-top:8px;line-height:1.6"></div>
     </div>
+    <div id="mc-export-lists" style="margin-bottom:14px"></div>
     <ol style="font-size:12.5px;line-height:1.75;padding-left:18px;color:var(--t2);margin:0">
       <li>Clique sur <b>« Copier le script »</b> ci-dessous.</li>
       <li>Ouvre <a href="https://www.mangacollec.com" target="_blank" style="color:var(--acc2)">mangacollec.com</a> (connecté à ton compte), puis <b>F12</b> → onglet <b>Console</b>.</li>
@@ -2775,7 +2776,7 @@ function save(){
       suiviCategories:S.suiviCategories||[],
       tierImg:S.tierImg||null,arcsImgs:S.arcsImgs||{},
       customTierLists:S.customTierLists||[],
-      allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{}
+      allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{}
     }));
     localStorage.setItem('ot_last_update',String(Date.now()));
   }catch(e){}
@@ -2806,6 +2807,8 @@ function load(){
     if(d.allTags) S.allTags=d.allTags;
     if(d.tagCats) S.tagCats=d.tagCats;
     if(d.mcMap) S.mcMap=d.mcMap;
+    if(d.mcNoFr) S.mcNoFr=d.mcNoFr;
+    if(d.mcReview) S.mcReview=d.mcReview;
     if(d.mcOwned) S.mcOwned=d.mcOwned;
     if(d.mcWish) S.mcWish=d.mcWish;
     if(d.mcBoxes) S.mcBoxes=d.mcBoxes;
@@ -4402,7 +4405,7 @@ function buildBackupObject(){
     physCategories:S.physCategories||[],
     cbzCategories:S.cbzCategories||[], suiviCategories:S.suiviCategories||[],
     tierImg:S.tierImg||null, arcsImgs:S.arcsImgs||{}, customTierLists:S.customTierLists||[],
-    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{}
+    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{}
   };
 }
 function autobkSupported(){ return typeof window.showDirectoryPicker==='function'; }
@@ -4512,7 +4515,7 @@ function exportFullBackup(){
     physCategories:S.physCategories||[],
     cbzCategories:S.cbzCategories||[], suiviCategories:S.suiviCategories||[],
     tierImg:S.tierImg||null, arcsImgs:S.arcsImgs||{}, customTierLists:S.customTierLists||[],
-    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{}
+    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{}
   };
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);
@@ -4575,7 +4578,7 @@ function handleImportBackup(input){
         S.tierImg=data.tierImg||null;
         S.arcsImgs=data.arcsImgs||{};
         S.customTierLists=data.customTierLists||[];
-        S.allTags=data.allTags||[]; S.tagCats=data.tagCats||[]; S.mcMap=data.mcMap||S.mcMap||{}; S.mcOwned=data.mcOwned||S.mcOwned||{}; S.mcWish=data.mcWish||S.mcWish||{}; S.mcBoxes=data.mcBoxes||S.mcBoxes||{};
+        S.allTags=data.allTags||[]; S.tagCats=data.tagCats||[]; S.mcMap=data.mcMap||S.mcMap||{}; S.mcNoFr=data.mcNoFr||S.mcNoFr||{}; S.mcReview=data.mcReview||S.mcReview||{}; S.mcOwned=data.mcOwned||S.mcOwned||{}; S.mcWish=data.mcWish||S.mcWish||{}; S.mcBoxes=data.mcBoxes||S.mcBoxes||{};
         save();
         toast('Sauvegarde importée avec succès ✓ Rechargement…','ok');
         setTimeout(()=>location.reload(), 1000);
@@ -5936,7 +5939,7 @@ function mcToggleOwned(sid,eid,num){
 }
 function mcLink(sid){
   const w=S.currentWork; if(!w) return;
-  if(!S.mcMap) S.mcMap={}; S.mcMap[w.mal_id]=sid; save(); mcRenderEditions(true);
+  if(!S.mcMap) S.mcMap={}; S.mcMap[w.mal_id]=sid; if(S.mcNoFr) delete S.mcNoFr[w.mal_id]; if(S.mcReview) delete S.mcReview[w.mal_id]; save(); mcRenderEditions(true);
 }
 function mcUnlink(){
   const w=S.currentWork; if(!w||!confirm('Dissocier cette œuvre de MangaCollec ? (tes tomes cochés restent enregistrés)')) return;
@@ -5978,6 +5981,7 @@ async function mcRenderMatch(w){
   }
   const fr=((w.titles||[]).find(t=>t.type==='French')||{}).title||'';
   const noFr=!!_mcList&&!mcCandidates(_mcList,titles).length;
+  if(noFr){ if(!S.mcNoFr) S.mcNoFr={}; if(!S.mcNoFr[w.mal_id]){ S.mcNoFr[w.mal_id]=Date.now(); save(); } }   // retenu dans la liste « sans édition française »
   box.innerHTML=`<div class="mc-msg">${err?mcErrMsg(err):(noFr?'🇫🇷 <b>Non disponible en français</b> : cette œuvre n\'a pas été trouvée sur MangaCollec. Tu peux essayer avec un autre titre ci-dessous.':'MangaCollec n\'utilise que les <b>titres français</b> : cherche le titre français de la série.')}</div>
     ${_mcList?`<div class="mc-sub">Rechercher sur MangaCollec</div><input id="mc-q" class="mc-in" value="${esc(fr)}" placeholder="Titre français (ex : L'Attaque des Titans)" oninput="mcSearchUI()"><div id="mc-cands" class="mc-cands" style="margin-top:8px"></div>`:''}
     <div class="mc-sub">Ou colle le lien MangaCollec (série ou édition)</div>
@@ -6193,7 +6197,7 @@ async function mcFetch(path,params){
   throw err('donnée absente de l\'export','NOEXPORT');
 }
 function mcErrMsg(e){
-  if(e&&e.code==='NOEXPORT') return 'Cette série est sur MangaCollec mais <b>pas encore dans ton export</b>. <button class="btn btn-ghost btn-sm" onclick="mcExportOpen()">📥 Mettre à jour l\'export</button>';
+  if(e&&e.code==='NOEXPORT') return '✅ Série reconnue sur MangaCollec : elle est <b>enregistrée</b> et sera récupérée à la <b>prochaine mise à jour</b> de l\'export. <button class="btn btn-ghost btn-sm" onclick="mcExportOpen()">📥 Mettre à jour maintenant</button>';
   if(e&&e.code==='NOBUNDLE') return 'Aucun export MangaCollec trouvé. <button class="btn btn-ghost btn-sm" onclick="mcExportOpen()">📥 Faire l\'export</button>';
   return 'Impossible de charger MangaCollec ('+esc((e&&e.message)||'')+').';
 }
@@ -6554,7 +6558,7 @@ function computeFirebaseDocSize(){
     cbzCategories:S.cbzCategories||[],
     suiviCategories:S.suiviCategories||[],
     customTierLists:customTierListsClean,
-    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{},
+    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{},
     _updatedAt:Date.now()
   };
 
@@ -11454,7 +11458,7 @@ async function mcAutoLink(recheck){
   try{
     say('Chargement du catalogue MangaCollec…');
     const list=await mcGetIndex();
-    if(!S.mcMap) S.mcMap={}; if(!S.mcNoFr) S.mcNoFr={};
+    if(!S.mcMap) S.mcMap={}; if(!S.mcNoFr) S.mcNoFr={}; if(!S.mcReview) S.mcReview={};
     const ids=new Set();
     Object.values(S.tracking||{}).forEach(t=>{ if(t&&t.type==='manga'&&t.mal_id) ids.add(+t.mal_id); });
     Object.keys(S.collection||{}).forEach(k=>{ if(+k) ids.add(+k); });
@@ -11465,7 +11469,7 @@ async function mcAutoLink(recheck){
     const rest=[];
     for(const id of todo){
       const c=mcCandidates(list,[nameOf(id)]).filter(x=>x.sc>=100);
-      if(c.length===1){ S.mcMap[id]=c[0].id; delete S.mcNoFr[id]; st.linked++; } else rest.push(id);
+      if(c.length===1){ S.mcMap[id]=c[0].id; delete S.mcNoFr[id]; delete S.mcReview[id]; st.linked++; } else rest.push(id);
     }
     save();
     // Étape 2 : titres MyAnimeList (dont le français), un par un
@@ -11479,9 +11483,9 @@ async function mcAutoLink(recheck){
       if(!w){ st.skipped++; continue; }
       const cands=mcCandidates(list,mcWorkTitles(w));
       const ex=cands.filter(x=>x.sc>=100);
-      if(ex.length===1){ S.mcMap[id]=ex[0].id; delete S.mcNoFr[id]; st.linked++; }
-      else if(ex.length>1||cands.some(x=>x.sc>=60)) st.review.push(nameOf(id));
-      else { S.mcNoFr[id]=Date.now(); st.noFr++; }
+      if(ex.length===1){ S.mcMap[id]=ex[0].id; delete S.mcNoFr[id]; delete S.mcReview[id]; st.linked++; }
+      else if(ex.length>1||cands.some(x=>x.sc>=60)){ st.review.push(nameOf(id)); S.mcReview[id]=Date.now(); delete S.mcNoFr[id]; }
+      else { S.mcNoFr[id]=Date.now(); delete S.mcReview[id]; st.noFr++; }
       if(i%8===0) save();
     }
     save();
@@ -11495,6 +11499,45 @@ async function mcAutoLink(recheck){
   }finally{
     _mcAL.running=false; if(btn) btn.textContent='🔗 Lier automatiquement';
   }
+}
+
+
+// Listes : séries de l'export, en attente, sans édition française, à vérifier
+function mcExportLists(b){
+  const el=document.getElementById('mc-export-lists'); if(!el) return;
+  const nameOf=id=>((S.tracking||{})[id]||getCollMeta(id)||{}).title||('#'+id);
+  const idx={}; ((b&&b.series_index&&b.series_index.series)||[]).forEach(x=>{ idx[x.id]=x.title; });
+  const inB=(b&&b.series)||{};
+  const rows=Object.keys(inB).map(id=>{ const d=inB[id]||{}; return {t:idx[id]||((d.series||[])[0]||{}).title||id, e:(d.editions||[]).length, v:(d.volumes||[]).length}; }).sort((a,c)=>String(a.t).localeCompare(String(c.t),'fr'));
+  const pending=[...new Set(Object.entries(S.mcMap||{}).filter(([mal,sid])=>!inB[sid]).map(([mal])=>+mal))];
+  const noFr=Object.keys(S.mcNoFr||{}).map(Number).filter(id=>!(S.mcMap||{})[id]);
+  const review=Object.keys(S.mcReview||{}).map(Number).filter(id=>!(S.mcMap||{})[id]);
+  const btns=id=>`<button class="btn btn-ghost btn-sm" style="padding:1px 7px;font-size:11px" onclick="mcOpenFromList(${id})">Fiche</button> <button class="btn btn-ghost btn-sm" style="padding:1px 7px;font-size:11px" onclick="mcQuickLink(${id})">Lier à la main…</button>`;
+  const sec=(title,n,body,open)=>`<details ${open?'open':''} style="margin-bottom:8px"><summary style="cursor:pointer;font-size:12.5px;font-weight:700">${title} <span style="color:var(--t3);font-weight:400">(${n})</span></summary><div style="max-height:200px;overflow-y:auto;margin-top:6px;font-size:12px;line-height:1.8">${body||'<span style="color:var(--t3)">Aucune.</span>'}</div></details>`;
+  el.innerHTML=
+    sec('📚 Séries dans l\'export',rows.length,rows.map(r=>`<div>${esc(r.t)} <span style="color:var(--t3)">· ${r.e} édition(s), ${r.v} tome(s)</span></div>`).join(''))+
+    sec('⏳ Liées, en attente de la prochaine mise à jour',pending.length,pending.map(id=>`<div>${esc(nameOf(id))}</div>`).join(''),pending.length>0)+
+    sec('🇫🇷 Sans édition française trouvée',noFr.length,noFr.map(id=>`<div>${esc(nameOf(id))} ${btns(id)}</div>`).join(''),noFr.length>0)+
+    sec('🔎 À vérifier à la main',review.length,review.map(id=>`<div>${esc(nameOf(id))} ${btns(id)}</div>`).join(''),review.length>0);
+}
+function mcOpenFromList(id){ closeM('m-mc-export'); openWork(id,'manga'); }
+// Liaison à la main avec un titre français saisi
+async function mcQuickLink(id){
+  try{
+    const list=await mcGetIndex();
+    const name=((S.tracking||{})[id]||getCollMeta(id)||{}).title||('#'+id);
+    const q=prompt('Titre français de « '+name+' » sur MangaCollec :'); if(!q||!q.trim()) return;
+    const c=mcCandidates(list,[q.trim()]).slice(0,6);
+    if(!c.length){ toast('Aucune série trouvée pour ce titre',''); return; }
+    let pick=c[0];
+    if(!(c[0].sc>=100&&(c.length===1||c[1].sc<100))){
+      const n=parseInt(prompt('Plusieurs résultats :\n'+c.map((x,i)=>(i+1)+'. '+x.title+' ('+x.type+')').join('\n')+'\nTape le numéro (0 = annuler) :'));
+      if(!n||n<1||n>c.length) return; pick=c[n-1];
+    }
+    if(!S.mcMap) S.mcMap={};
+    S.mcMap[id]=pick.id; if(S.mcNoFr) delete S.mcNoFr[id]; if(S.mcReview) delete S.mcReview[id];
+    save(); mcExportStatus(false); toast('Liée à « '+pick.title+' » ✓ (récupérée à la prochaine mise à jour)','ok');
+  }catch(e){ toast('Impossible : '+e.message,'err'); }
 }
 
 function mcExportScript(){
@@ -11511,7 +11554,7 @@ async function mcExportStatus(force){
   el.innerHTML='<div style="color:var(--t3)">Vérification du fichier d\'export…</div>';
   const b=await mcLoadBundle(force);
   const mine=[...new Set(Object.values(S.mcMap||{}))];
-  if(!b){ el.innerHTML='<div class="mc-msg">❌ Aucun export trouvé (<code>data/mangacollec.json</code>). Fais l\'export ci-dessous.</div>'; return; }
+  if(!b){ el.innerHTML='<div class="mc-msg">❌ Aucun export trouvé (<code>data/mangacollec.json</code>). Fais l\'export ci-dessous.</div>'; mcExportLists(null); return; }
   const days=Math.floor((Date.now()-Date.parse(b.exported_at))/86400000);
   const miss=mine.filter(id=>!(b.series||{})[id]).length;
   el.innerHTML=`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
@@ -11519,6 +11562,7 @@ async function mcExportStatus(force){
     <span style="color:var(--t3)">${Object.keys(b.planning||{}).length} mois de planning · ${Object.keys(b.series||{}).length} séries avec éditions · ${((b.series_index||{}).series||[]).length} séries au catalogue</span>
     ${miss?`<br><span style="color:#fbbf24">${miss} de tes séries liées ne sont pas encore dans l'export : relance-le.</span>`:''}
   </div>`;
+  mcExportLists(b);
 }
 function mcExportOpen(){ const bn=document.getElementById('mc-export-banner'); if(bn) bn.remove(); openM('m-mc-export'); mcExportStatus(false); }
 // Rappel au lancement : pas d'export, export de plus de 7 jours, ou séries liées absentes de l'export
@@ -12008,6 +12052,8 @@ async function loadFromFirebase(){
     if(remote.allTags) S.allTags=remote.allTags;
     if(remote.tagCats) S.tagCats=remote.tagCats;
     if(remote.mcMap) S.mcMap=remote.mcMap;
+    if(remote.mcNoFr) S.mcNoFr=remote.mcNoFr;
+    if(remote.mcReview) S.mcReview=remote.mcReview;
     if(remote.mcOwned) S.mcOwned=remote.mcOwned;
     if(remote.mcWish) S.mcWish=remote.mcWish;
     if(remote.mcBoxes) S.mcBoxes=remote.mcBoxes;
@@ -12021,7 +12067,7 @@ async function loadFromFirebase(){
       suiviCategories:S.suiviCategories||[],
       tierImg:S.tierImg||null,arcsImgs:S.arcsImgs||{},
       customTierLists:S.customTierLists||[],
-      allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{}
+      allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{}
     })); }catch(e){}
     renderCustomTops();
     renderTierList();
@@ -12116,7 +12162,7 @@ function fbSave(immediate=true){
         cbzCategories:S.cbzCategories||[],
         suiviCategories:S.suiviCategories||[],
         customTierLists:customTierListsClean,
-        allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{},
+        allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},mcBoxes:S.mcBoxes||{},
         _updatedAt:Date.now()
       });
     }catch(e){ console.error('Firebase save error',e); }
