@@ -4214,7 +4214,7 @@ function renderWorkPage(w){
   if(w.title&&w.title!==displayTitle)altTitles.push(w.title);
   if(w.title_japanese)altTitles.push(w.title_japanese);
   const searchTitle=frTitle||enTitle||w.title;
-  const tracked=S.tracking[w.mal_id];
+  const tracked=(S.tracking[w.mal_id]&&S.tracking[w.mal_id].status)?S.tracking[w.mal_id]:null;
   const coverSrc=(S.customCovers&&S.customCovers[w.mal_id])||w.images?.jpg?.large_image_url||w.images?.jpg?.image_url||'';
 
   document.getElementById('work-layout').innerHTML=`
@@ -4703,8 +4703,10 @@ function renderWorkSidebar(w, t){
 }
 
 function quickTrack(malId, type, title, cover){
-  if(!S.tracking[malId]){
-    S.tracking[malId]={mal_id:malId,type,title,cover,status:'Planifié',chapter:0,volume:0,episode:0,rating:0,reviews:[],_addedAt:Date.now()};
+  if(!S.tracking[malId] || !S.tracking[malId].status){
+    S.tracking[malId]=Object.assign({mal_id:malId,type,title,cover,chapter:0,volume:0,episode:0,rating:0,reviews:[]},S.tracking[malId]||{},{status:'Planifié',_addedAt:Date.now()});
+    if(!S.tracking[malId].title) S.tracking[malId].title=title;
+    if(!S.tracking[malId].cover) S.tracking[malId].cover=cover;
     toast(`"${title}" ajouté au suivi`,'ok');
     // Récupération en arrière-plan des métadonnées (statut de publication, genres, score)
     // pour que les filtres avancés du Suivi fonctionnent tout de suite, sans attendre
@@ -9619,6 +9621,8 @@ function removeTracking(malId){
   if(!S.tracking[malId])return;
   const title=S.tracking[malId].title||'';
   const type=S.tracking[malId].type||'';
+  const keptCover=S.tracking[malId].cover||'';
+  const keptReviews=(S.tracking[malId].reviews||[]).slice();   // les critiques ne partent jamais avec le suivi
   const srcKey=String(malId)+'_'+type;
   // Nettoyer les tierLinks qui pointent vers ou depuis cet élément
   if(S.profile.tierLinks){
@@ -9643,9 +9647,10 @@ function removeTracking(malId){
   // Nettoyer les tierOverrides orphelins
   if(S.profile.tierOverrides) delete S.profile.tierOverrides[srcKey];
   delete S.tracking[malId];
+  if(keptReviews.length) S.tracking[malId]={mal_id:malId,type,title,cover:keptCover,status:'',chapter:0,volume:0,episode:0,rating:0,reviews:keptReviews};   // entrée sans statut : seules les critiques restent
   save();
   if(typeof fbSave==='function') fbSave(true);
-  toast('"'+title+'" retiré du suivi','ok');
+  toast('"'+title+'" retiré du suivi'+(keptReviews.length?' — tes '+keptReviews.length+' critique(s) sont conservées':''),'ok');
   if(S.currentWork&&S.currentWork.mal_id==malId)renderWorkPage(S.currentWork);
 }
 
@@ -9996,6 +10001,8 @@ function scatAddItem(malId,type,title,cover){
 }
 
 function scatRemoveItem(malId,type){
+  const _it=_scatItems.find(i=>i.mal_id===malId&&i.type===type);
+  if(_it&&_it.review&&!confirm('Cet élément a une critique : elle sera supprimée avec lui. Continuer ?')) return;
   _scatItems=_scatItems.filter(i=>!(i.mal_id===malId&&i.type===type));
   renderScatItems();
   const q=document.getElementById('scat-search-input').value;
@@ -10162,7 +10169,9 @@ function saveSuiviCategory(){
 }
 
 function deleteSuiviCategory(id){
-  if(!confirm('Supprimer cette catégorie ?')) return;
+  const _c=(S.suiviCategories||[]).find(c=>c.id===id)||{};
+  const _n=(_c.reviews||[]).length+(_c.items||[]).filter(i=>i.review).length;
+  if(!confirm(_n?'⚠ Cette catégorie contient '+_n+' critique(s) : elles seront supprimées avec elle. Supprimer quand même ?':'Supprimer cette catégorie ?')) return;
   S.suiviCategories=(S.suiviCategories||[]).filter(c=>c.id!==id);
   save();
   renderSuivi();
