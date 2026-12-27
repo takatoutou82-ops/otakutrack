@@ -1827,6 +1827,28 @@ body::after{
   </div>
 </div>
 
+<!-- MODAL: AJOUTER / MODIFIER UN MANGA IMPORTÉ -->
+<div class="modal-bg" id="m-add-custom">
+  <div class="modal" style="max-width:520px;width:100%;max-height:90vh;overflow-y:auto">
+    <div class="modal-title"><span id="custom-modal-title">Ajouter un manga</span><span class="modal-close" onclick="closeM('m-add-custom')">✕</span></div>
+    <p style="font-size:12px;color:var(--t3);margin:0 0 12px;line-height:1.55">Pour un manga absent de la recherche : donne son titre, choisis l'image et colle le lien de sa fiche <b>Nautiljon</b>. Le site lit la fiche et remplit le reste (synopsis, auteur, genres, volumes, similaires…).</p>
+    <div class="fg"><label class="fl">Titre *</label><input class="fi" id="custom-title" placeholder="Titre du manga"></div>
+    <div class="fg"><label class="fl">Lien de la fiche Nautiljon</label><input class="fi" id="custom-url" placeholder="https://www.nautiljon.com/mangas/….html"></div>
+    <div class="fg"><label class="fl">Image (couverture)</label>
+      <div style="display:flex;gap:10px;align-items:flex-start">
+        <img id="custom-img-prev" alt="" style="width:54px;height:76px;object-fit:cover;border-radius:6px;background:var(--bg3);display:none;flex-shrink:0">
+        <div style="flex:1;min-width:0">
+          <input type="file" id="custom-img-file" accept="image/*" onchange="customImgPick(this)" style="font-size:12px;max-width:100%">
+          <input class="fi" id="custom-img-url" placeholder="…ou colle l'adresse d'une image" oninput="customImgUrl(this.value)" style="margin-top:6px">
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--t3);margin-top:4px">Sans image choisie, celle de Nautiljon est utilisée si elle est trouvée.</div>
+    </div>
+    <div id="custom-status" style="font-size:12.5px;line-height:1.55;margin:8px 0"></div>
+    <button class="btn btn-primary" style="width:100%" id="custom-save" onclick="saveCustomWork()">Importer</button>
+  </div>
+</div>
+
 <!-- MODAL: EXPORT MANGACOLLEC -->
 <div class="modal-bg" id="m-mc-export">
   <div class="modal" style="max-width:580px;width:100%;max-height:90vh;overflow-y:auto">
@@ -2089,6 +2111,7 @@ body::after{
       <input class="sf-input" id="manga-search" type="text" placeholder="🔍 Rechercher un manga par titre, auteur…" oninput="onCatalogSearch('manga',this.value)">
       <div class="sf-results" id="manga-search-results" style="display:none"></div>
     </div>
+    <div style="margin:10px 0 4px"><button class="library-add-btn" onclick="openAddCustom()" style="border-color:var(--acc3);color:var(--acc2)">＋ Manga introuvable ? L'ajouter à la main</button></div>
     <div class="filters" id="manga-filters">
       <div class="filter-section">
         <div class="filter-section-label">Genres</div>
@@ -2480,6 +2503,15 @@ body::after{
       </div>
     </div>
 
+    <!-- Tomes (VO) des séries en cours, lus sur Nautiljon -->
+    <div style="margin-top:32px">
+      <div class="sh"><h2 class="sh-title">Tomes des séries en cours (VO)</h2></div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px">
+        <div style="font-size:11.5px;color:var(--t3);line-height:1.55;margin-bottom:12px">MyAnimeList ne donne pas le nombre de tomes d'un manga encore en cours de prépublication. Le site le lit alors sur Nautiljon (édition originale japonaise, édition normale), le met à jour seul chaque semaine et l'affiche sur la fiche. Pour le français : fiche → Éditions physiques (MangaCollec).</div>
+        <div id="nj-vol-card-body"></div>
+      </div>
+    </div>
+
     <!-- Export MangaCollec : état + listes -->
     <div style="margin-top:32px">
       <div class="sh"><h2 class="sh-title">Export MangaCollec</h2></div>
@@ -2813,7 +2845,7 @@ function save(){
       suiviCategories:S.suiviCategories||[],
       tierImg:S.tierImg||null,arcsImgs:S.arcsImgs||{},
       customTierLists:S.customTierLists||[],
-      allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},mcBoxes:S.mcBoxes||{}
+      allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},customWorks:S.customWorks||{},voVolumes:S.voVolumes||{},mcBoxes:S.mcBoxes||{}
     }));
     localStorage.setItem('ot_last_update',String(Date.now()));
   }catch(e){}
@@ -2850,6 +2882,8 @@ function load(){
     if(d.mcWish) S.mcWish=d.mcWish;
     if(d.wishCats) S.wishCats=d.wishCats;
     if(d.wishMeta) S.wishMeta=d.wishMeta;
+    if(d.customWorks) S.customWorks=d.customWorks;
+    if(d.voVolumes) S.voVolumes=d.voVolumes;
     if(d.mcBoxes) S.mcBoxes=d.mcBoxes;
     if(d.bannerUrl){
       S.bannerUrl=d.bannerUrl;
@@ -2928,6 +2962,7 @@ function genreKind(name,id){
 }
 // Sépare TOUJOURS les trois catégories, d'où que viennent les données (API officielle, Jikan, cache ancien…)
 function splitGenres(w){
+  if(w&&w._custom) return {genres:(w.genres||[]).map(g=>({name:g.name})), themes:(w.themes||[]).map(g=>({name:g.name})), demos:[]};   // manga importé : genres/thèmes tels que lus
   const all=[...(w.genres||[]),...(w.themes||[]),...(w.demographics||[]),...(w.explicit_genres||[])];
   const seen=new Set(), out={genres:[],themes:[],demos:[]};
   all.forEach(g=>{
@@ -2982,6 +3017,12 @@ function malToWorkShape(mal, type){
 }
 // Charge la fiche via l'API MAL officielle (rapide, fiable), avec repli sur Jikan/full si le proxy est indisponible
 async function fetchWorkMain(type, malId){
+  const w=await fetchWorkMainRaw(type,malId);
+  try{ if(w&&type==='manga'&&!w.volumes){ const v=(S.voVolumes||{})[malId]; if(v&&v.n){ w.volumes=v.n; w._volSrc='VO · Nautiljon'; } } }catch(e){}
+  return w;
+}
+async function fetchWorkMainRaw(type, malId){
+  if(S.customWorks && S.customWorks[malId]) return JSON.parse(JSON.stringify(S.customWorks[malId]));   // manga ajouté à la main
   if(MAL_PROXY && !MAL_PROXY.includes('TON-PROJET')){
     try{
       const controller=new AbortController();
@@ -3915,12 +3956,15 @@ function onCatalogSearch(type, val){
     el.style.display='block';
     el.innerHTML='<div class="loading" style="padding:20px"><div class="spin"></div></div>';
 
+    const customHits=(type==='manga')?customMatches(val):[];
+    const addCta=(type==='manga')?`<div class="sfr-item" onclick="openAddCustom(document.getElementById('manga-search').value);document.getElementById('manga-search-results').style.display='none'" style="justify-content:center;color:var(--acc2);font-weight:700;font-size:12.5px;cursor:pointer">＋ Introuvable ? Ajouter ce manga à la main</div>`:'';
     function render(items, done){
       if(isStale()) return;
+      items=[...customHits.filter(c=>!items.some(i=>i.mal_id===c.mal_id)),...items];
       if(!items.length){
         // Rien par titre : si l'auteur/studio peut encore répondre, on garde l'indicateur de chargement
         el.innerHTML = done
-          ? '<div style="padding:14px;color:var(--t3);font-size:13px">Aucun résultat</div>'
+          ? '<div style="padding:14px;color:var(--t3);font-size:13px">Aucun résultat</div>'+addCta
           : '<div class="loading" style="padding:20px"><div class="spin"></div></div>';
         return;
       }
@@ -3934,9 +3978,9 @@ function onCatalogSearch(type, val){
             <div class="sfr-title">${esc(dispT)}</div>
             <div class="sfr-meta">${item._matchedCreator?'✎ trouvé via '+esc(item._matchedCreator)+' · ':(origT?esc(origT)+' · ':'')} ${type==='manga'?(item.authors?.[0]?.name||''):(item.studios?.[0]?.name||'')} · ${item.score?'★ '+item.score:''}</div>
           </div>
-          <div class="sfr-type" style="${type==='manga'?'background:rgba(244,114,182,.15);color:var(--manga)':'background:rgba(56,189,248,.15);color:var(--anime)'}">${type==='manga'?'MANGA':'ANIMÉ'}</div>
+          <div class="sfr-type" style="${type==='manga'?'background:rgba(244,114,182,.15);color:var(--manga)':'background:rgba(56,189,248,.15);color:var(--anime)'}">${item._custom?'📥 IMPORTÉ':(type==='manga'?'MANGA':'ANIMÉ')}</div>
         </div>`;}).join('')
-        + (done?'':'<div style="padding:8px 14px;font-size:11px;color:var(--t3)">🔎 Recherche par auteur / studio…</div>');
+        + (done?'':'<div style="padding:8px 14px;font-size:11px;color:var(--t3)">🔎 Recherche par auteur / studio…</div>') + addCta;
     }
 
     try{
@@ -3992,6 +4036,8 @@ function navLocalSearch(q){
   sec('Coffrets',bx.slice(0,3));
   const lists=(S.lists||[]).filter(l=>has(l.title)||(l.items||[]).some(i=>has(i.title))).slice(0,4).map(l=>{ const hit=!has(l.title)?(l.items||[]).find(i=>has(i.title)):null; return row('📋',l.title,hit?'contient « '+hit.title+' »':(l.items||[]).length+' élément(s)',`openListDetail('${l.id}')`); });
   sec('Mes listes',lists);
+  const imp=Object.values(S.customWorks||{}).filter(w=>has(w.title)).slice(0,4).map(w=>row('📥',w.title,'Importé',`openWork(${w.mal_id},'manga')`,(w.images&&w.images.jpg&&w.images.jpg.image_url)||''));
+  sec('Mangas importés',imp);
   const cats=(S.suiviCategories||[]).filter(c=>has(c.name)).slice(0,3).map(c=>row('🗂',c.name,(c.items||[]).length+' œuvre(s)',`openSuiviCategory('${c.id}')`,c.cover));
   sec('Catégories de suivi',cats);
   return out;
@@ -4093,6 +4139,7 @@ async function openWork(malId, type='manga', navOrigin=null){
       save();
     }
     renderWorkPage(w);
+    njFillVolumes(w);   // manga en cours sans nombre de tomes : on va le lire sur Nautiljon
   }catch(e){
     document.getElementById('work-layout').innerHTML='<p style="color:var(--t3);grid-column:1/-1">Erreur de chargement. Réessayez.</p>';
   }
@@ -4190,7 +4237,7 @@ function renderWorkPage(w){
       return authors.map(a=>a.mal_id?`<span data-aid="${a.mal_id}" data-aname="${esc(a.name)}" onclick="openAuthorFromEl(this)" style="cursor:pointer">${esc(fixName(a.name))}</span>`:esc(fixName(a.name))).join(', ');
     })()}</span></div>
     <div class="wm-item"><span class="wm-label">Magazine</span><span class="wm-value">${magazines.length?magazinesHtml:'—'}</span></div>
-    <div class="wm-item"><span class="wm-label">Volumes</span><span class="wm-value">${w.volumes||'?'}</span></div>
+    <div class="wm-item"><span class="wm-label">Volumes</span><span class="wm-value" id="wm-volumes">${w.volumes||'?'}${w._volSrc?' <span style="color:var(--t3);font-size:11px" title="Nombre de tomes de l\'édition originale, lu sur Nautiljon">(VO)</span>':''}</span></div>
     <div class="wm-item"><span class="wm-label">Chapitres</span><span class="wm-value">${w.chapters||'?'}</span></div>
     <div class="wm-item"><span class="wm-label">Publication</span><span class="wm-value">${({'Finished':'Terminée','Publishing':'En cours','On Hiatus':'En pause','Discontinued':'Arrêtée'}[w.status]||w.status||'—')}</span></div>
     <div class="wm-item"><span class="wm-label">Parution</span><span class="wm-value">${w.published?.string||'—'}</span></div>
@@ -4224,7 +4271,7 @@ function renderWorkPage(w){
       <button class="cover-change-btn" onclick="document.getElementById('cover-change-input-${w.mal_id}').click()">🖼 Changer la couverture</button>
     </div>
     <div>
-      <div class="work-type-pill wtp-${type}">${type==='manga'?'📖 MANGA':'🎬 ANIMÉ'}</div>
+      <div class="work-type-pill wtp-${type}">${type==='manga'?'📖 MANGA':'🎬 ANIMÉ'}</div>${w._custom?'<span class="gtag" style="margin-left:8px;vertical-align:middle">📥 Importé</span>':''}
       <h1 class="work-title">${esc(displayTitle)}</h1>
       ${altTitles.length?`<div class="work-title-alt">${altTitles.map(t=>esc(t)).join(' · ')}</div>`:''}
       <div class="wm-row">${metaHtml}</div>
@@ -4249,7 +4296,7 @@ function renderWorkPage(w){
           </div>
         </div>
         <button class="btn btn-ghost btn-sm" onclick="openNautiljon('${esc(searchTitle).replace(/'/g,"\\'")}','${type}')" style="color:#60a5fa;border-color:rgba(96,165,250,.3)">🔍 Nautiljon</button>
-        <button class="btn btn-ghost btn-sm" onclick="window.open('https://myanimelist.net/${type}/${w.mal_id}','_blank','noopener')" style="color:#7b9cf0;border-color:rgba(123,156,240,.35)">↗ MyAnimeList</button>
+        ${w._custom?`${w.url?`<button class="btn btn-ghost btn-sm" onclick="window.open('${esc(w.url)}','_blank','noopener')" style="color:#7b9cf0;border-color:rgba(123,156,240,.35)">↗ Nautiljon</button>`:''}<button class="btn btn-ghost btn-sm" onclick="editCustomWork(${w.mal_id})">✏ Modifier / réimporter</button>`:`<button class="btn btn-ghost btn-sm" onclick="window.open('https://myanimelist.net/${type}/${w.mal_id}','_blank','noopener')" style="color:#7b9cf0;border-color:rgba(123,156,240,.35)">↗ MyAnimeList</button>`}
       </div>
     </div>
   `;
@@ -4332,7 +4379,7 @@ function renderProgressSection(w, t){
         <option value="">— Définir un statut —</option>
         ${statOpts}
       </select>
-      ${(type==='manga'&&(t.status||'')==='Terminé')?`<div class="prog-row" style="margin-top:10px">
+      ${(type==='manga'&&mangaReadsApplies(t))?`<div class="prog-row" style="margin-top:10px">
         <span style="font-size:12px;color:var(--t2)">Lu</span>
         <input type="number" class="prog-num-input" value="${mangaReads(t)}" min="1" max="999"
           oninput="updateTrackReads(${w.mal_id},this.value)">
@@ -4342,13 +4389,17 @@ function renderProgressSection(w, t){
   `;
 }
 
-// ─── NOMBRE DE LECTURES (mangas terminés uniquement) ───
-// Nombre de fois qu'un manga TERMINÉ a été lu (1 par défaut). Il multiplie les chapitres et les tomes comptés dans les stats.
-function mangaReads(t){ return (t&&t.type==='manga'&&t.status==='Terminé') ? Math.max(1,parseInt(t.reads,10)||1) : 1; }
-// Tomes lus : un manga terminé compte tous ses tomes (total connu, sinon le volume noté) × le nombre de lectures
+// ─── NOMBRE DE LECTURES (mangas « Terminé » ou « À jour ») ───
+// Nombre de fois qu'un manga TERMINÉ ou À JOUR a été lu (1 par défaut). Il multiplie les chapitres (donc le temps estimé)
+// et les tomes comptés dans les stats.
+function mangaReadsApplies(t){ return !!(t&&t.type==='manga'&&(t.status==='Terminé'||t.status==='À jour')); }
+function mangaReads(t){ return mangaReadsApplies(t) ? Math.max(1,parseInt(t.reads,10)||1) : 1; }
+// Tomes lus : un manga terminé compte tous ses tomes (total connu, sinon le volume noté) × le nombre de lectures ;
+// un manga à jour compte les tomes notés × le nombre de lectures
 function mangaVolumesRead(t){
   if(!t||t.type!=='manga') return 0;
   if(t.status==='Terminé') return Math.max(t._totalVolumes||0,t.volume||0)*mangaReads(t);
+  if(t.status==='À jour') return (t.volume||0)*mangaReads(t);
   return t.volume||0;
 }
 function updateTrackReads(malId,val){
@@ -4394,6 +4445,11 @@ function deleteReview(malId, idx){
 
 async function loadSimilar(w){
   const el=document.getElementById('similar-section');
+  if(w&&w._custom){   // manga importé : les similaires viennent de la fiche Nautiljon
+    const sim=(w._nj&&w._nj.similar)||[];
+    el.innerHTML=sim.length?'<div style="grid-column:1/-1;display:flex;flex-direction:column;gap:8px">'+sim.map(x=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px"><div style="flex:1;min-width:0;font-weight:700;font-size:13px">${esc(x.title)}</div><button class="btn btn-ghost btn-sm" onclick="window.open('${esc(x.url)}','_blank','noopener')">↗ Nautiljon</button><button class="btn btn-primary btn-sm" onclick="openAddCustom('${esc(x.title).replace(/'/g,"\\'")}','${esc(x.url)}')">＋ Importer</button></div>`).join('')+'</div>':'<p style="color:var(--t3);font-size:13px">Aucun manga similaire lu sur la fiche Nautiljon.</p>';
+    return;
+  }
   el.innerHTML='<div class="loading"><div class="spin"></div></div>';
   try{
     let recs;
@@ -4444,7 +4500,7 @@ function buildBackupObject(){
     physCategories:S.physCategories||[],
     cbzCategories:S.cbzCategories||[], suiviCategories:S.suiviCategories||[],
     tierImg:S.tierImg||null, arcsImgs:S.arcsImgs||{}, customTierLists:S.customTierLists||[],
-    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},mcBoxes:S.mcBoxes||{}
+    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},customWorks:S.customWorks||{},voVolumes:S.voVolumes||{},mcBoxes:S.mcBoxes||{}
   };
 }
 function autobkSupported(){ return typeof window.showDirectoryPicker==='function'; }
@@ -4554,7 +4610,7 @@ function exportFullBackup(){
     physCategories:S.physCategories||[],
     cbzCategories:S.cbzCategories||[], suiviCategories:S.suiviCategories||[],
     tierImg:S.tierImg||null, arcsImgs:S.arcsImgs||{}, customTierLists:S.customTierLists||[],
-    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},mcBoxes:S.mcBoxes||{}
+    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},customWorks:S.customWorks||{},voVolumes:S.voVolumes||{},mcBoxes:S.mcBoxes||{}
   };
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);
@@ -4617,7 +4673,7 @@ function handleImportBackup(input){
         S.tierImg=data.tierImg||null;
         S.arcsImgs=data.arcsImgs||{};
         S.customTierLists=data.customTierLists||[];
-        S.allTags=data.allTags||[]; S.tagCats=data.tagCats||[]; S.mcMap=data.mcMap||S.mcMap||{}; S.mcNoFr=data.mcNoFr||S.mcNoFr||{}; S.mcReview=data.mcReview||S.mcReview||{}; S.mcOwned=data.mcOwned||S.mcOwned||{}; S.mcWish=data.mcWish||S.mcWish||{}; S.wishCats=data.wishCats||S.wishCats||[]; S.wishMeta=data.wishMeta||S.wishMeta||{}; S.mcBoxes=data.mcBoxes||S.mcBoxes||{};
+        S.allTags=data.allTags||[]; S.tagCats=data.tagCats||[]; S.mcMap=data.mcMap||S.mcMap||{}; S.mcNoFr=data.mcNoFr||S.mcNoFr||{}; S.mcReview=data.mcReview||S.mcReview||{}; S.mcOwned=data.mcOwned||S.mcOwned||{}; S.mcWish=data.mcWish||S.mcWish||{}; S.wishCats=data.wishCats||S.wishCats||[]; S.wishMeta=data.wishMeta||S.wishMeta||{}; S.customWorks=data.customWorks||S.customWorks||{}; S.voVolumes=data.voVolumes||S.voVolumes||{}; S.mcBoxes=data.mcBoxes||S.mcBoxes||{};
         save();
         toast('Sauvegarde importée avec succès ✓ Rechargement…','ok');
         setTimeout(()=>location.reload(), 1000);
@@ -6585,6 +6641,7 @@ function renderStats(){
   mcRenderStatsColl();
   autobkRender();
   mcExportStatus(false);
+  njVolStatsRender();
 
   // ── Stockage Firebase (lecture seule) ──
   renderFbStorageIndicator();
@@ -6660,7 +6717,7 @@ function computeFirebaseDocSize(){
     cbzCategories:S.cbzCategories||[],
     suiviCategories:S.suiviCategories||[],
     customTierLists:customTierListsClean,
-    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},mcBoxes:S.mcBoxes||{},
+    allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},customWorks:S.customWorks||{},voVolumes:S.voVolumes||{},mcBoxes:S.mcBoxes||{},
     _updatedAt:Date.now()
   };
 
@@ -7294,6 +7351,7 @@ function removeOnlineEntry(malId, idx){
 async function loadRelations(w){
   const el=document.getElementById('relations-section');
   if(!el)return;
+  if(w&&w._custom){ el.innerHTML='<p style="color:var(--t3);font-size:13px">Relations non disponibles pour un manga importé.</p>'; return; }
   el.innerHTML='<div class="loading"><div class="spin"></div></div>';
 
   const labelFr={
@@ -10535,7 +10593,7 @@ async function fetchScoreStats(malId,type){
   try{ localStorage.setItem('ss2:'+key,JSON.stringify({t:Date.now(),d:out})); }catch(e){}
   return out;
 }
-function prefetchScoreStats(malId,type){ fetchScoreStats(malId,type).catch(()=>{}); }
+function prefetchScoreStats(malId,type){ if(isCustomWork(malId)) return; fetchScoreStats(malId,type).catch(()=>{}); }
 function renderScoreStatsBody(body,st,type){
   const maxPct=Math.max(...Object.values(st.byScore).map(s=>s.percentage||0),1);
   let html='<div class="score-stats-list">';
@@ -10554,6 +10612,7 @@ function renderScoreStatsBody(body,st,type){
   body.innerHTML=html;
 }
 async function openScoreStats(malId, type){
+  if(isCustomWork(malId)){ toast('Pas de statistiques de notes pour un manga importé',''); return; }
   openM('m-score-stats');
   const body=document.getElementById('score-stats-body');
   const key=type+'-'+malId;
@@ -10585,6 +10644,7 @@ function resetCharacters(){
 async function loadCharacters(){
   const cur=window._currentWork; if(!cur) return;
   const el=document.getElementById('chars-section'); if(!el) return;
+  if(isCustomWork(cur.id)){ el.innerHTML='<p style="color:var(--t3);font-size:13px">Personnages non disponibles pour un manga importé.</p>'; return; }
   const key=cur.type+'-'+cur.id;
   if(el.dataset.loaded===key) return;
   el.innerHTML='<div class="loading"><div class="spin"></div> Chargement des personnages…</div>';
@@ -11475,6 +11535,215 @@ function physCatAddWork(malId,title,cover){
 
 
 
+
+// ══════════════════════════════════════════════════════
+// ─── TOMES (VO) DES MANGAS EN COURS : lus sur Nautiljon quand MyAnimeList ne les donne pas ───
+// ══════════════════════════════════════════════════════
+// Cible : mangas en cours de prépublication (statut de PARUTION « Publishing », pas ton statut de suivi) sans nombre de tomes.
+// On cherche la fiche sur Nautiljon par titre et on garde le nombre de tomes de l'édition originale (VO).
+// Résultat gardé dans S.voVolumes (rafraîchi chaque semaine ; une recherche sans résultat est retentée après 14 jours).
+const NJ_VOL_TTL_OK=7*864e5, NJ_VOL_TTL_NONE=14*864e5;
+function njTitlesOf(w){
+  const t=[]; const add=x=>{ x=String(x||'').trim(); if(x&&!t.includes(x)) t.push(x); };
+  (w.titles||[]).filter(x=>x.type==='French').forEach(x=>add(x.title));
+  add(w.title); add(w.title_english);
+  (w.titles||[]).filter(x=>x.type==='Synonym').slice(0,2).forEach(x=>add(x.title));
+  return t;
+}
+async function njLookupVolumes(id,titles,force){
+  if(isCustomWork(id)) return null;
+  if(!S.voVolumes) S.voVolumes={};
+  const c=S.voVolumes[id], now=Date.now();
+  if(c&&!force&&now-c.ts<(c.n?NJ_VOL_TTL_OK:NJ_VOL_TTL_NONE)) return c;
+  const list=(titles||[]).filter(Boolean); if(!list.length) return c||null;
+  let r;
+  try{ r=await proxyJson('nautiljon','q='+encodeURIComponent(list[0])+(list.length>1?'&alt='+encodeURIComponent(list.slice(1,5).join('|')):''),28000); }
+  catch(e){ return c||null; }   // Nautiljon injoignable : rien n'est noté, on réessaiera
+  const n=(r&&!r.notFound&&r.volumesVO!=null)?r.volumesVO:null;
+  S.voVolumes[id]={n,ts:now,url:(r&&(r.matched?r.matched.url:r.url))||'',title:(r&&r.matched&&r.matched.title)||'',nf:!!(r&&r.notFound)};
+  save(); return S.voVolumes[id];
+}
+function njApplyToTracking(id,n){ const t=S.tracking[id]; if(t&&n&&t._totalVolumes!==n){ t._totalVolumes=n; return true; } return false; }
+async function njFillVolumes(w){   // appelé à l'ouverture d'une fiche
+  try{
+    if(!w||w._type!=='manga'||w.volumes||normPubStatus(w.status)!=='Publishing'||isCustomWork(w.mal_id)) return;
+    const rec=await njLookupVolumes(w.mal_id,njTitlesOf(w));
+    if(!rec||!rec.n) return;
+    if(njApplyToTracking(w.mal_id,rec.n)) save();
+    if(!S.currentWork||S.currentWork.mal_id!==w.mal_id) return;   // l'utilisateur a changé de fiche entre-temps
+    S.currentWork.volumes=rec.n; S.currentWork._volSrc='VO · Nautiljon';
+    const el=document.getElementById('wm-volumes');
+    if(el) el.innerHTML=rec.n+' <span style="color:var(--t3);font-size:11px" title="Nombre de tomes de l\'édition originale, lu sur Nautiljon">(VO)</span>';
+    renderProgressSection(S.currentWork,S.tracking[w.mal_id]||{});
+  }catch(e){}
+}
+function njTargets(){   // mangas du suivi en cours de prépublication, sans nombre de tomes venant de MyAnimeList
+  return Object.values(S.tracking||{}).filter(t=>t&&t.type==='manga'&&t.mal_id&&!isCustomWork(t.mal_id)&&normPubStatus(t._pubStatus)==='Publishing'&&(!(t._totalVolumes>0)||((S.voVolumes||{})[t.mal_id])));
+}
+let _njBulk={running:false,cancel:false};
+async function njCompleteVolumes(manual){
+  if(_njBulk.running){ _njBulk.cancel=true; return; }
+  _njBulk={running:true,cancel:false};
+  const say=h=>{ const e=document.getElementById('nj-vol-progress'); if(e) e.innerHTML=h; };
+  const btn=document.getElementById('nj-vol-btn'); if(btn) btn.textContent='⏹ Arrêter';
+  const now=Date.now(), rec=S.voVolumes||{};
+  const due=njTargets().filter(t=>{ const c=rec[t.mal_id]; return !c||now-c.ts>=(c.n?NJ_VOL_TTL_OK:NJ_VOL_TTL_NONE); });
+  const list=manual?due:due.slice(0,12);      // lancement automatique : 12 séries max par passage, pour rester discret
+  let ok=0,miss=0,i=0;
+  try{
+    for(const t of list){
+      if(_njBulk.cancel) break;
+      i++; say(`Lecture sur Nautiljon… <b>${i}</b> / ${list.length} <span style="color:var(--t3)">(${esc(t.title)})</span>`);
+      const r=await njLookupVolumes(t.mal_id,[t.title],true);
+      if(r&&r.n){ ok++; njApplyToTracking(t.mal_id,r.n); } else miss++;
+      await new Promise(res=>setTimeout(res,2500));
+    }
+    save();
+    say(list.length?`${_njBulk.cancel?'⏹ Arrêté. ':'✅ Terminé. '}<b>${ok}</b> nombre(s) de tomes trouvé(s)${miss?` · ${miss} introuvable(s)`:''}.`:'✅ Rien à mettre à jour pour l\'instant.');
+  }finally{ _njBulk.running=false; if(btn) btn.textContent='📚 Compléter maintenant'; njVolStatsRender(); }
+}
+async function njSetByUrl(id){   // lier à la main une fiche Nautiljon quand la recherche par titre n'a rien trouvé
+  const url=(prompt('Lien de la fiche Nautiljon de ce manga (https://www.nautiljon.com/mangas/….html) :')||'').trim();
+  if(!url) return;
+  if(!/^https?:\/\/(www\.)?nautiljon\.com\/mangas\//i.test(url)){ toast('Ce n\'est pas une fiche manga Nautiljon',''); return; }
+  try{
+    const r=await proxyJson('nautiljon','url='+encodeURIComponent(url),25000);
+    if(r.volumesVO==null){ toast('Fiche lue, mais aucun nombre de tomes VO trouvé',''); return; }
+    if(!S.voVolumes) S.voVolumes={};
+    S.voVolumes[id]={n:r.volumesVO,ts:Date.now(),url,title:r.title||'',nf:false};
+    njApplyToTracking(id,r.volumesVO); save(); njVolStatsRender();
+    toast(r.volumesVO+' tomes (VO) enregistrés ✓','ok');
+  }catch(e){ toast('Lecture impossible : '+e.message,'err'); }
+}
+function njVolStatsRender(){
+  const el=document.getElementById('nj-vol-card-body'); if(!el) return;
+  const tg=njTargets(), rec=S.voVolumes||{};
+  const have=tg.filter(t=>rec[t.mal_id]&&rec[t.mal_id].n).sort((a,b)=>String(a.title).localeCompare(String(b.title),'fr'));
+  const notYet=tg.filter(t=>!rec[t.mal_id]);
+  const lost=tg.filter(t=>rec[t.mal_id]&&!rec[t.mal_id].n);
+  const running=_njBulk&&_njBulk.running;
+  el.innerHTML=`<div style="font-size:12.5px;line-height:1.7">${tg.length} manga(s) en cours de prépublication dans ton suivi · <b>${have.length}</b> avec nombre de tomes · ${notYet.length} à chercher · ${lost.length} introuvable(s)</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="btn btn-primary btn-sm" id="nj-vol-btn" onclick="njCompleteVolumes(true)">${running?'⏹ Arrêter':'📚 Compléter maintenant'}</button></div>
+    <div id="nj-vol-progress" style="font-size:12px;line-height:1.6;margin-bottom:8px"></div>
+    ${lost.length?`<details open style="margin-bottom:8px"><summary style="cursor:pointer;font-size:12.5px;font-weight:700">❓ Introuvables sur Nautiljon <span style="color:var(--t3);font-weight:400">(${lost.length})</span></summary><div style="max-height:200px;overflow-y:auto;margin-top:6px;font-size:12px;line-height:1.9">${lost.map(t=>`<div>${esc(t.title)} <button class="btn btn-ghost btn-sm" style="padding:1px 7px;font-size:11px" onclick="njSetByUrl(${t.mal_id})">Lier à une fiche Nautiljon…</button></div>`).join('')}</div></details>`:''}
+    ${have.length?`<details style="margin-bottom:4px"><summary style="cursor:pointer;font-size:12.5px;font-weight:700">📚 Nombre de tomes trouvé <span style="color:var(--t3);font-weight:400">(${have.length})</span></summary><div style="max-height:220px;overflow-y:auto;margin-top:6px;font-size:12px;line-height:1.8">${have.map(t=>`<div>${esc(t.title)} <span style="color:var(--t3)">· ${rec[t.mal_id].n} tomes (VO)${rec[t.mal_id].url?` · <a href="${esc(rec[t.mal_id].url)}" target="_blank" rel="noopener" style="color:var(--acc2)">Nautiljon</a>`:''}</span></div>`).join('')}</div></details>`:''}`;
+}
+// Passage automatique discret (au plus toutes les 6 h, 12 séries à la fois)
+setTimeout(()=>{ try{
+  const last=+localStorage.getItem('ot_njvol_last')||0; if(Date.now()-last<6*3600e3) return;
+  if(!njTargets().length) return;
+  localStorage.setItem('ot_njvol_last',String(Date.now())); njCompleteVolumes(false);
+}catch(e){} },12000);
+
+// ══════════════════════════════════════════════════════
+// ─── MANGAS AJOUTÉS À LA MAIN (import depuis une fiche Nautiljon) ───
+// ══════════════════════════════════════════════════════
+// Un manga absent de MyAnimeList reçoit un numéro à lui (à partir de 9 000 000 000), et sa fiche est enregistrée
+// avec tes données (S.customWorks). Ensuite il se comporte comme les autres : suivi, notes, critiques, listes, tier lists…
+const CUSTOM_ID_BASE=9000000000;
+function isCustomWork(id){ return !!(S.customWorks&&S.customWorks[id]); }
+function newCustomId(){ let n=CUSTOM_ID_BASE; Object.keys(S.customWorks||{}).forEach(k=>{ if(+k>=n) n=+k+1; }); return n; }
+function customMatches(q){
+  const nq=mcNorm(q); if(nq.length<2) return [];
+  return Object.values(S.customWorks||{}).filter(w=>mcNorm(w.title).includes(nq)||(w.authors||[]).some(a=>mcNorm(a.name).includes(nq))).map(w=>Object.assign({},w,{_custom:true}));
+}
+function buildCustomWork(id,d){
+  const nj=d.data||{}, title=(d.title||nj.title||'').trim(), img=d.image||nj.image||'';
+  return {
+    mal_id:id, _custom:true, _type:'manga', type:'Manga', title, title_english:null, title_japanese:nj.native||'',
+    titles:[{type:'French',title}],
+    images:{jpg:{image_url:img,large_image_url:img}},
+    synopsis:nj.synopsis||'',
+    authors:(nj.authors||[]).map(n=>({name:n})),
+    genres:(nj.genres||[]).map(n=>({name:n})),
+    themes:(nj.themes||[]).map(n=>({name:n})),
+    demographics:[], serializations:nj.prepublication?[{name:nj.prepublication}]:[],
+    volumes:(nj.volumesVO??nj.volumes)||null, chapters:null, status:(nj.statusVO||nj.status)||'',
+    published:{string:nj.year?String(nj.year):''},
+    score:null, url:d.url||'',
+    _nj:{url:d.url||'', similar:nj.similar||[], publisher:nj.publisher||'', extras:nj.extras||{}, year:nj.year||null, importedAt:Date.now(), ok:!!d.data},
+    _njData:d.data||null
+  };
+}
+let _customDraft={id:null,file:null,imgUrl:''};
+function openAddCustom(title,url){
+  _customDraft={id:null,file:null,imgUrl:''};
+  document.getElementById('custom-modal-title').textContent='Ajouter un manga';
+  document.getElementById('custom-save').textContent='Importer';
+  document.getElementById('custom-title').value=title||'';
+  document.getElementById('custom-url').value=url||'';
+  document.getElementById('custom-img-url').value='';
+  document.getElementById('custom-img-file').value='';
+  document.getElementById('custom-status').innerHTML='';
+  const pv=document.getElementById('custom-img-prev'); pv.style.display='none'; pv.removeAttribute('src');
+  openM('m-add-custom');
+}
+function editCustomWork(id){
+  const w=S.customWorks&&S.customWorks[id]; if(!w) return;
+  openAddCustom(w.title,w.url||'');
+  _customDraft.id=id;
+  document.getElementById('custom-modal-title').textContent='Modifier ce manga';
+  document.getElementById('custom-save').textContent='Enregistrer';
+  const img=(w.images&&w.images.jpg&&w.images.jpg.image_url)||'';
+  if(img){ const pv=document.getElementById('custom-img-prev'); pv.src=img; pv.style.display='block'; _customDraft.imgUrl=img; }
+  document.getElementById('custom-status').innerHTML='<span style="color:var(--t3)">Laisse le lien Nautiljon pour relire la fiche et mettre à jour les informations. Ton suivi, tes notes et tes critiques ne changent pas.</span>';
+}
+function customImgPick(input){
+  const f=input.files&&input.files[0]; if(!f) return;
+  _customDraft.file=f; _customDraft.imgUrl='';
+  const pv=document.getElementById('custom-img-prev'); pv.src=URL.createObjectURL(f); pv.style.display='block';
+  document.getElementById('custom-img-url').value='';
+}
+function customImgUrl(v){
+  v=(v||'').trim(); _customDraft.imgUrl=v; _customDraft.file=null;
+  const pv=document.getElementById('custom-img-prev');
+  if(/^https?:\/\//i.test(v)){ pv.src=v; pv.style.display='block'; } else if(!v){ pv.style.display='none'; }
+}
+async function customRehost(url){   // copie l'image de Nautiljon sur Cloudinary (évite les blocages d'affichage) ; sinon on garde l'adresse d'origine
+  try{
+    const fd=new FormData(); fd.append('file',url); fd.append('upload_preset',CLOUDINARY_PRESET); fd.append('folder','otakutrack_custom');
+    const r=await fetch(CLOUDINARY_URL,{method:'POST',body:fd}); if(!r.ok) return url;
+    const j=await r.json(); return j.secure_url||url;
+  }catch(e){ return url; }
+}
+async function saveCustomWork(){
+  const title=document.getElementById('custom-title').value.trim();
+  const url=document.getElementById('custom-url').value.trim();
+  const st=document.getElementById('custom-status'), btn=document.getElementById('custom-save');
+  if(!title){ st.innerHTML='<span style="color:#f87171">Le titre est obligatoire.</span>'; return; }
+  if(url&&!/^https?:\/\/(www\.)?nautiljon\.com\/mangas\//i.test(url)){ st.innerHTML='<span style="color:#f87171">Le lien doit être une fiche manga Nautiljon (https://www.nautiljon.com/mangas/….html).</span>'; return; }
+  const editing=_customDraft.id, old=editing&&S.customWorks[editing];
+  btn.disabled=true; const label=btn.textContent; btn.textContent='Import en cours…';
+  const note=[];
+  try{
+    let data=old?old._njData:null;
+    if(url){
+      st.innerHTML='<span style="color:var(--t3)">Lecture de la fiche Nautiljon…</span>';
+      try{ data=await proxyJson('nautiljon','url='+encodeURIComponent(url),25000); }
+      catch(e){ note.push('Lecture de Nautiljon impossible ('+esc(e.message)+') : la fiche est créée avec le titre, l\'image et le lien. Tu pourras réessayer avec « ✏ Modifier / réimporter ».'); }
+    }
+    // Image : fichier choisi > adresse collée > image Nautiljon
+    let image='';
+    if(_customDraft.file){ st.innerHTML='<span style="color:var(--t3)">Envoi de l\'image…</span>'; try{ image=await uploadToCloudinary(_customDraft.file,'otakutrack_custom'); }catch(e){ note.push('Image non envoyée ('+esc(e.message)+').'); } }
+    else if(_customDraft.imgUrl) image=_customDraft.imgUrl;
+    else if(old&&old.images&&old.images.jpg&&old.images.jpg.image_url&&!(data&&data.image&&url)) image=old.images.jpg.image_url;
+    else if(data&&data.image) image=await customRehost(data.image);
+    const id=editing||newCustomId();
+    if(!S.customWorks) S.customWorks={};
+    S.customWorks[id]=buildCustomWork(id,{title,image,url,data});
+    // Si l'œuvre est déjà dans le suivi : on met à jour son titre / sa couverture / ses infos
+    const t=S.tracking[id];
+    if(t){ t.title=title; if(image) t.cover=image; if(data){ t._genres=(data.genres||[]); t._themes=(data.themes||[]); t._authors=(data.authors||[]); if(data.volumes) t._totalVolumes=data.volumes; if(data.status) t._pubStatus=data.status; } }
+    save(); if(typeof fbSave==='function') fbSave(true);
+    closeM('m-add-custom');
+    toast((editing?'Manga mis à jour':'Manga ajouté')+(S.customWorks[id]._nj.ok?' · infos lues sur Nautiljon ✓':''),'ok');
+    if(note.length) setTimeout(()=>toast(note[0].replace(/<[^>]+>/g,''),''),600);
+    openWork(id,'manga');
+  }catch(e){
+    st.innerHTML='<span style="color:#f87171">Échec : '+esc(e.message||String(e))+'</span>';
+  }finally{ btn.disabled=false; btn.textContent=label; }
+}
+
 // ══════════════════════════════════════════════════════
 // ─── EXPORT MANGACOLLEC (script exécuté sur mangacollec.com) ───
 // ══════════════════════════════════════════════════════
@@ -11589,7 +11858,7 @@ async function mcAutoLink(recheck){
       i++;
       say(`Recherche des titres français… <b>${i}</b> / ${rest.length} <span style="color:var(--t3)">(${esc(nameOf(id))})</span><br><span style="color:var(--t3)">${st.linked} liée(s) pour l'instant</span>`);
       let w=null;
-      try{ const d=await jikan('/manga/'+id); w=d&&d.data; }catch(e){ w=null; }
+      if(isCustomWork(id)) w=S.customWorks[id]; else { try{ const d=await jikan('/manga/'+id); w=d&&d.data; }catch(e){ w=null; } }
       if(!w){ st.skipped++; continue; }
       const cands=mcCandidates(list,mcWorkTitles(w));
       const ex=cands.filter(x=>x.sc>=100);
@@ -12170,6 +12439,8 @@ async function loadFromFirebase(){
     if(remote.mcWish) S.mcWish=remote.mcWish;
     if(remote.wishCats) S.wishCats=remote.wishCats;
     if(remote.wishMeta) S.wishMeta=remote.wishMeta;
+    if(remote.customWorks) S.customWorks=remote.customWorks;
+    if(remote.voVolumes) S.voVolumes=remote.voVolumes;
     if(remote.mcBoxes) S.mcBoxes=remote.mcBoxes;
     try{ localStorage.setItem('ot_v3',JSON.stringify({
       tracking:S.tracking,lists:S.lists,collection:S.collection,
@@ -12181,7 +12452,7 @@ async function loadFromFirebase(){
       suiviCategories:S.suiviCategories||[],
       tierImg:S.tierImg||null,arcsImgs:S.arcsImgs||{},
       customTierLists:S.customTierLists||[],
-      allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},mcBoxes:S.mcBoxes||{}
+      allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},customWorks:S.customWorks||{},voVolumes:S.voVolumes||{},mcBoxes:S.mcBoxes||{}
     })); }catch(e){}
     renderCustomTops();
     renderTierList();
@@ -12276,7 +12547,7 @@ function fbSave(immediate=true){
         cbzCategories:S.cbzCategories||[],
         suiviCategories:S.suiviCategories||[],
         customTierLists:customTierListsClean,
-        allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},mcBoxes:S.mcBoxes||{},
+        allTags:S.allTags||[],tagCats:S.tagCats||[],mcMap:S.mcMap||{},mcNoFr:S.mcNoFr||{},mcReview:S.mcReview||{},mcOwned:S.mcOwned||{},mcWish:S.mcWish||{},wishCats:S.wishCats||[],wishMeta:S.wishMeta||{},customWorks:S.customWorks||{},voVolumes:S.voVolumes||{},mcBoxes:S.mcBoxes||{},
         _updatedAt:Date.now()
       });
     }catch(e){ console.error('Firebase save error',e); }
