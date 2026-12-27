@@ -6556,7 +6556,10 @@ function renderStats(){
       return tr && finishedStatuses.has(tr.status);
     })
   ).length;
-  const finishedCount=all.filter(t=>finishedStatuses.has(t.status)).length + catsComplete;
+  // Les « Abandonné » (uniquement eux, pas « Non continué ») comptent pour une demi-œuvre : 2 abandonnés = 1 terminé.
+  // Le reste impair n'est pas affiché : un 8e abandonné fait passer de 3 à 4.
+  const abandonedHalf=Math.floor(all.filter(t=>t.status==='Abandonné').length/2);
+  const finishedCount=all.filter(t=>finishedStatuses.has(t.status)).length + catsComplete + abandonedHalf;
 
   document.getElementById('stats-grid').innerHTML=`
     <div class="stat-card"><div class="stat-n" style="background:linear-gradient(135deg,var(--manga),#f9a8d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${mangas.length}</div><div class="stat-l">Mangas suivis</div></div>
@@ -6566,7 +6569,7 @@ function renderStats(){
     <div class="stat-card"><div class="stat-n" style="background:linear-gradient(135deg,var(--green),#86efac);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${totalEp}</div><div class="stat-l">Épisodes vus</div></div>
     <div class="stat-card"><div class="stat-n" style="background:linear-gradient(135deg,var(--yellow),#fde68a);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${avgR}</div><div class="stat-l">Note moyenne</div></div>
     <div class="stat-card"><div class="stat-n" style="background:linear-gradient(135deg,var(--orange),#fed7aa);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${totalVols}</div><div class="stat-l">Tomes possédés</div></div>
-    <div class="stat-card"><div class="stat-n">${finishedCount}</div><div class="stat-l">Terminé / À jour</div></div>
+    <div class="stat-card" title="Terminé + À jour + 1 pour 2 abandonnés"><div class="stat-n">${finishedCount}</div><div class="stat-l">Terminé / À jour</div></div>
     <div class="stat-card"><div class="stat-n">${readTimeH}h</div><div class="stat-l">Temps estimé</div></div>
   `;
 
